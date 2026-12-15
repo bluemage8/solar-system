@@ -1,18 +1,26 @@
 # 太阳系 · Three.js 演示
 
-一个基于 [Three.js](https://threejs.org/) r170 的交互式太阳系演示，纯前端单文件，无需构建。
+一个基于 [Three.js](https://threejs.org/) r170 的交互式太阳系演示，纯前端、无需构建、完全离线可用。
 
-## 在线预览
+<p align="center">
+  <a href="https://bluemage8.github.io/solar-system/">
+    <img src="https://img.shields.io/badge/▶%20在浏览器中运行-立即体验-2ea44f?style=for-the-badge&logo=googlechrome&logoColor=white" alt="在浏览器中运行" height="52">
+  </a>
+</p>
 
-GitHub Pages 部署后可直接访问：
+<p align="center">
+  <a href="https://bluemage8.github.io/solar-system/"><b>👉 点击这里在线运行（GitHub Pages）</b></a>
+</p>
 
-```
-https://bluemage8.github.io/solar-system/
-```
+> **注意**：GitHub 代码页本身不能直接运行 HTML，请点击上方按钮或访问
+> **https://bluemage8.github.io/solar-system/** 在浏览器中打开。
 
-本地打开：直接用浏览器打开 `index.html` 即可。所有依赖（Three.js、地球贴图）都在仓库内，无需联网。
+## 本地运行
 
-> 说明：若直接用 `file://` 打开，浏览器对 ES module 与贴图的同源限制可能报错，建议用任意静态服务器打开，例如 `python -m http.server`。
+所有依赖（Three.js、地球贴图）都在仓库内，无需联网。
+
+- **推荐**：用任意静态服务器打开，例如在本目录执行 `python -m http.server`，然后访问 `http://localhost:8000`
+- 直接用 `file://` 打开 `index.html` 可能因浏览器的 ES module 同源限制报错
 
 ## 特性
 
