@@ -10,7 +10,9 @@ GitHub Pages 部署后可直接访问：
 https://bluemage8.github.io/solar-system/
 ```
 
-本地打开：直接用浏览器打开 `index.html` 即可（需要联网加载 Three.js 与地球贴图 CDN）。
+本地打开：直接用浏览器打开 `index.html` 即可。所有依赖（Three.js、地球贴图）都在仓库内，无需联网。
+
+> 说明：若直接用 `file://` 打开，浏览器对 ES module 与贴图的同源限制可能报错，建议用任意静态服务器打开，例如 `python -m http.server`。
 
 ## 特性
 
@@ -35,7 +37,7 @@ https://bluemage8.github.io/solar-system/
 
 ## 技术说明
 
-- 单 HTML 文件，Three.js 与地球贴图通过 jsDelivr CDN 加载
+- 单 HTML 文件，Three.js（r170）与地球贴图均已本地化到 `vendor/` 和 `textures/`，完全离线可用，无外部请求
 - 相机由 `OrbitControls` 控制；聚焦时用自定义插值平滑飞行
 - 行星层级：`orbit`（仅位置）→ `tiltGroup`（固定倾角）→ `mesh`（自转），保证自转轴方向不受公转影响
 - 远景中加入「最小可见尺寸」，避免真实比例下内行星小到不可见
