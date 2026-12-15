@@ -105,8 +105,8 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/"
   }
 }
 </script>
@@ -349,8 +349,8 @@ function makeOrbit(a) {
 
 const isEarth = (p) => p.en === 'Earth';
 
-// 真实地球贴图（three.js 官方示例资源，经 jsDelivr CDN）
-const EARTH_TEX_BASE = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/textures/planets/';
+// 真实地球贴图（three.js 官方示例资源，已下载到本地 textures/）
+const EARTH_TEX_BASE = './textures/';
 const texLoader = new THREE.TextureLoader();
 function loadSRGB(url) {
   const t = texLoader.load(url);
