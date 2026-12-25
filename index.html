@@ -43,6 +43,14 @@
   .focus-btn:hover { background: rgba(120,160,255,0.28); color: #fff; }
   .focus-btn.active { background: rgba(127,212,255,0.32); color: #fff; border-color: rgba(127,212,255,0.6); }
 
+  .lang-btn {
+    font-size: 11px; color: #b8c6f0; padding: 4px 9px; cursor: pointer;
+    background: rgba(120,160,255,0.10); border: 1px solid rgba(120,160,255,0.22);
+    border-radius: 7px; transition: all .15s; font-family: inherit;
+  }
+  .lang-btn:hover { background: rgba(120,160,255,0.28); color: #fff; }
+  .lang-btn.on { background: rgba(127,212,255,0.32); color: #fff; border-color: rgba(127,212,255,0.6); }
+
   .hint { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10; font-size: 11.5px; color: #6673a0; letter-spacing: 0.4px; pointer-events: none; white-space: nowrap; transition: opacity 1s ease; }
   .fps { position: fixed; right: 20px; top: 20px; z-index: 10; padding: 5px 10px; border-radius: 8px; background: rgba(10, 14, 26, 0.72); border: 1px solid rgba(120, 160, 255, 0.22); color: #7fd4ff; font-size: 11.5px; font-variant-numeric: tabular-nums; backdrop-filter: blur(12px); }
 
@@ -90,6 +98,14 @@
   <div class="row">
     <label>卫星</label>
     <button class="toggle on" id="moonToggle" role="switch" aria-checked="true" aria-label="卫星开关"></button>
+  </div>
+
+  <div class="row">
+    <label>名称语言</label>
+    <div id="langSwitch" style="display:flex;gap:5px" role="group" aria-label="标签语言切换">
+      <button class="lang-btn on" data-lang="zh" aria-pressed="true">中文</button>
+      <button class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+    </div>
   </div>
 
   <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(120,160,255,0.15)">
@@ -708,6 +724,28 @@ const sunLabel = document.createElement('div');
 sunLabel.textContent = '太阳';
 sunLabel.style.cssText = labels[0].style.cssText.replace('12px', '14px') + 'color:#ffe0a0;';
 labelLayer.appendChild(sunLabel);
+
+// ---------- 标签中英文切换 ----------
+// 只切换画面上的星球名称标签（行星 / 太阳 / 卫星），面板 UI 保持中文。
+let nameLang = 'zh';
+function applyNameLang() {
+  planets.forEach((p, i) => {
+    labels[i].textContent = nameLang === 'zh' ? p.data.name : p.data.en;
+    p.moons.forEach((mn) => { mn.labelEl.textContent = nameLang === 'zh' ? mn.data.name : mn.data.en; });
+  });
+  sunLabel.textContent = nameLang === 'zh' ? '太阳' : 'Sun';
+}
+const langBtns = [...document.querySelectorAll('#langSwitch .lang-btn')];
+langBtns.forEach((b) => {
+  b.addEventListener('click', () => {
+    nameLang = b.dataset.lang;
+    langBtns.forEach((x) => {
+      x.classList.toggle('on', x === b);
+      x.setAttribute('aria-pressed', String(x === b));
+    });
+    applyNameLang();
+  });
+});
 
 // ---------- 背景星空 ----------
 {
