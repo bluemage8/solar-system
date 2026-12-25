@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:," />
 <title>太阳系 · Three.js 演示</title>
 <style>
   :root { color-scheme: dark; }
@@ -73,17 +74,17 @@
 
   <div class="row">
     <label>轨道线</label>
-    <button class="toggle on" id="orbitToggle" aria-label="轨道开关"></button>
+    <button class="toggle on" id="orbitToggle" role="switch" aria-checked="true" aria-label="轨道开关"></button>
   </div>
 
   <div class="row">
     <label>星球名称</label>
-    <button class="toggle on" id="labelToggle" aria-label="名称开关"></button>
+    <button class="toggle on" id="labelToggle" role="switch" aria-checked="true" aria-label="名称开关"></button>
   </div>
 
   <div class="row">
     <label>自转轴</label>
-    <button class="toggle on" id="axisToggle" aria-label="自转轴开关"></button>
+    <button class="toggle on" id="axisToggle" role="switch" aria-checked="true" aria-label="自转轴开关"></button>
   </div>
 
   <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(120,160,255,0.15)">
@@ -348,10 +349,18 @@ function makeOrbit(a) {
 }
 
 const isEarth = (p) => p.en === 'Earth';
+// 气态/冰巨行星判据：用真实半径（km），不能用缩放后的世界半径 r
+// （木星 r 也只有 ≈0.15u，任何用 r 做的 0.7 阈值永远为假）。
+const isGasGiant = (p) => p.radiusKm > 20000;
 
 // 真实地球贴图（three.js 官方示例资源，已下载到本地 textures/）
 const EARTH_TEX_BASE = './textures/';
-const texLoader = new THREE.TextureLoader();
+// 用 LoadingManager 跟踪地球真实贴图：全部加载完成后才隐藏加载遮罩，
+// 不再固定 400ms 就隐藏（网络慢时会先看到一个没有贴图的蓝色球）。
+const loadingEl = document.getElementById('loading');
+const loadingManager = new THREE.LoadingManager(() => loadingEl.classList.add('hide'));
+loadingManager.onError = () => loadingEl.classList.add('hide'); // 贴图失败也别卡住遮罩
+const texLoader = new THREE.TextureLoader(loadingManager);
 function loadSRGB(url) {
   const t = texLoader.load(url);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -360,14 +369,10 @@ function loadSRGB(url) {
 }
 
 PLANETS.forEach((p, i) => {
-  // orbit 只负责位置（绕太阳转动），不再承载任何朝向/倾角。
-  const orbit = new THREE.Group();
-  scene.add(orbit);
-
   // 地球用真实贴图；其他行星沿用通用程序化纹理
   const tex = isEarth(p) ? null : makePlanetTexture(p.color, {
-    bands: p.r > 0.7,
-    mottled: p.r <= 0.7,
+    bands: isGasGiant(p),
+    mottled: !isGasGiant(p),
   });
 
   const geo = new THREE.SphereGeometry(1, isEarth(p) ? 128 : 64, isEarth(p) ? 128 : 64);
@@ -392,8 +397,8 @@ PLANETS.forEach((p, i) => {
     // 明暗交界（terminator）更符合真实球体受光。
     mat = new THREE.MeshPhongMaterial({
       map: tex,
-      shininess: p.r > 0.7 ? 8 : 22,      // 气态巨行星更柔，岩质行星稍带高光
-      specular: p.r > 0.7 ? 0x222222 : 0x333333,
+      shininess: isGasGiant(p) ? 8 : 22,      // 气态巨行星更柔，岩质行星稍带高光
+      specular: isGasGiant(p) ? 0x222222 : 0x333333,
       // 极轻的自发光，避免转到背阴侧时完全看不见纹理
       emissive: new THREE.Color(p.color).multiplyScalar(0.10),
     });
@@ -537,7 +542,6 @@ PLANETS.forEach((p, i) => {
 
   planets.push({
     data: p,
-    orbit,
     tiltGroup,
     mesh,
     ring,
@@ -597,6 +601,7 @@ labelLayer.appendChild(sunLabel);
 // ---------- 小行星带（火星与木星之间） ----------
 const asteroidGroup = new THREE.Group();
 scene.add(asteroidGroup);
+let asteroidAngle = 0;
 {
   const COUNT = 2200;
   const geo = new THREE.BufferGeometry();
@@ -644,42 +649,63 @@ scaleInput.addEventListener('input', () => {
   planetScale = +scaleInput.value;
   scaleVal.textContent = planetScale.toFixed(1);
   applyPlanetScale();
+  // 聚焦中改变行星大小：按新半径重算聚焦距离与缩放范围，
+  // 否则相机停在按旧半径算出的距离上。
+  if (focusTarget && focusTarget.planet) {
+    const worldR = focusTarget.planet.data.r * planetScale;
+    focusWantedDist = worldR * 4.0;
+    controls.minDistance = worldR * 2.0;
+    controls.maxDistance = worldR * 12.0;
+    camera.near = Math.min(0.1, focusWantedDist * 0.25);
+    camera.updateProjectionMatrix();
+  }
 });
 
 orbitToggle.addEventListener('click', () => {
   orbitToggle.classList.toggle('on');
   const show = orbitToggle.classList.contains('on');
+  orbitToggle.setAttribute('aria-checked', String(show));
   orbitLines.forEach((l) => (l.visible = show));
 });
 
 labelToggle.addEventListener('click', () => {
   labelToggle.classList.toggle('on');
   const show = labelToggle.classList.contains('on');
+  labelToggle.setAttribute('aria-checked', String(show));
   labelLayer.style.display = show ? 'block' : 'none';
 });
 
 axisToggle.addEventListener('click', () => {
   axisToggle.classList.toggle('on');
   const show = axisToggle.classList.contains('on');
+  axisToggle.setAttribute('aria-checked', String(show));
   planets.forEach((p) => (p.axisGroup.visible = show));
 });
 
-// 退出聚焦：双击画面或点面板上的「退出聚焦」按钮
+// 退出聚焦：双击画面或点面板上的「退出聚焦」按钮。
+// 平滑飞回全景机位（flyHome），而不是瞬移；用户中途拖动会取消飞行。
+let flyHome = false;
 function exitFocus() {
   focusTarget = null;
-  flyTarget = null;
   clearFocusActive();
-  controls.autoRotate = true;
   camera.near = 0.1;
   camera.updateProjectionMatrix();
   controls.minDistance = 2;
   controls.maxDistance = 400;
-  camera.position.copy(HOME);
-  controls.target.set(0, 0, 0);
-  controls.update();
+  controls.autoRotate = false;
+  flyHome = true;
+  flyTarget = HOME.clone();
+  flyLook = new THREE.Vector3(0, 0, 0);
   exitFocusBtn.style.display = 'none';
 }
 renderer.domElement.addEventListener('dblclick', exitFocus);
+// 用户一开始交互就取消自动飞行（flyTarget 置空即可，focusTarget 已是 null）
+controls.addEventListener('start', () => {
+  if (!focusTarget) {
+    flyTarget = null;
+    if (flyHome) { flyHome = false; controls.autoRotate = true; }
+  }
+});
 
 // ---------- 聚焦行星 ----------
 // 相机平滑飞行：保存目标锚点和期望距离，每帧插值。
@@ -720,6 +746,13 @@ makeFocusBtn('☀ 太阳', () => {
   flyTarget = new THREE.Vector3(0, SUN_RADIUS * 3, SUN_RADIUS * 5);
   flyLook = new THREE.Vector3(0, 0, 0);
   controls.autoRotate = false;
+  // 必须重置相机裁剪面与缩放范围：
+  // 否则残留的 minDistance=2 会把相机顶在聚焦距离（≈1.1u）之外，
+  // 或上一个行星聚焦残留的 maxDistance（可能小于 0.1u）把相机锁死在太阳内部。
+  camera.near = 0.1;
+  camera.updateProjectionMatrix();
+  controls.minDistance = SUN_RADIUS * 2;
+  controls.maxDistance = 400;
 });
 
 planets.forEach((p) => {
@@ -732,7 +765,6 @@ planets.forEach((p) => {
     controls.minDistance = worldR * 2.0;
     controls.maxDistance = worldR * 12.0;
     controls.autoRotate = false;
-    focusTarget.baseR = p.data.r * planetScale;
     // 关键：相机 near 默认 0.1，而内行星聚焦距离可能小于 0.1，
     // 会被近平面前裁掉。临时缩小 near 并更新投影矩阵。
     camera.near = Math.min(0.1, focusWantedDist * 0.25);
@@ -777,8 +809,9 @@ function animate() {
   if (sunMat.userData.shader) {
     sunMat.userData.shader.uniforms.uTime.value = elapsed;
   }
-  // 太阳自转
-  sun.rotation.y = elapsed * 0.06;
+  // 太阳自转：累加增量而不是 elapsed × speed，
+  // 否则拖动速度滑块会让自转相位瞬间跳变。
+  sun.rotation.y += dt * 0.06 * timeScale;
 
   // 光晕呼吸
   const pulse = 1 + Math.sin(elapsed * 1.3) * 0.04;
@@ -816,8 +849,9 @@ function animate() {
     p.axisGroup.scale.setScalar(r);
   });
 
-  // 小行星带缓慢旋转
-  asteroidGroup.rotation.y = elapsed * 0.02 * timeScale;
+  // 小行星带缓慢旋转（同样用累加，避免调速时跳变）
+  asteroidAngle += dt * 0.02 * timeScale;
+  asteroidGroup.rotation.y = asteroidAngle;
 
   // 相机跟随聚焦目标：每帧让 controls.target 平滑趋近行星，保持相机相对偏移
   if (focusTarget && focusTarget.planet) {
@@ -846,7 +880,10 @@ function animate() {
   } else if (flyTarget) {
     camera.position.lerp(flyTarget, 0.12);
     if (flyLook) controls.target.lerp(flyLook, 0.15);
-    if (camera.position.distanceTo(flyTarget) < 0.05) flyTarget = null;
+    if (camera.position.distanceTo(flyTarget) < 0.05) {
+      flyTarget = null;
+      if (flyHome) { flyHome = false; controls.autoRotate = true; }
+    }
   }
 
   controls.update();
@@ -854,6 +891,17 @@ function animate() {
 
   // 更新标签位置
   if (labelLayer.style.display !== 'none') {
+    // 太阳标签先占位：它是画面主体，行星标签与它碰撞时应让位
+    const sunPos = new THREE.Vector3(0, SUN_RADIUS + 0.25, 0);
+    const ss = projectToScreen(sunPos);
+    if (ss.visible) {
+      sunLabel.style.display = 'block';
+      sunLabel.style.left = ss.x.toFixed(1) + 'px';
+      sunLabel.style.top = ss.y.toFixed(1) + 'px';
+    } else {
+      sunLabel.style.display = 'none';
+    }
+
     // 1) 先计算每个行星标签的屏幕位置与距离
     const projected = planets.map((p, i) => {
       p.mesh.getWorldPosition(worldPos);
@@ -866,7 +914,7 @@ function animate() {
 
     // 2) 按距离排序，近的优先保留；屏幕位置过近的远的隐藏，避免内行星标签叠成一团
     const byDist = [...projected].sort((a, b) => a.dist - b.dist);
-    const kept = [];
+    const kept = ss.visible ? [{ x: ss.x, y: ss.y }] : [];
     const MIN_GAP = 34; // 屏幕像素最小间距
     for (const item of byDist) {
       if (!item.visible) { item.el.style.display = 'none'; continue; }
@@ -883,17 +931,6 @@ function animate() {
         item.el.style.opacity = '1';
       }
     }
-
-    // 太阳标签（总是显示在最上层）
-    const sunPos = new THREE.Vector3(0, SUN_RADIUS + 0.25, 0);
-    const ss = projectToScreen(sunPos);
-    if (ss.visible) {
-      sunLabel.style.display = 'block';
-      sunLabel.style.left = ss.x.toFixed(1) + 'px';
-      sunLabel.style.top = ss.y.toFixed(1) + 'px';
-    } else {
-      sunLabel.style.display = 'none';
-    }
   }
 
   // FPS
@@ -909,8 +946,11 @@ renderer.compile(scene, camera);
 renderer.render(scene, camera);
 animate();
 
-setTimeout(() => document.getElementById('loading').classList.add('hide'), 400);
+setTimeout(() => document.getElementById('loading').classList.add('hide'), 6000); // 兜底：网络异常时 6s 后强制进入
 setTimeout(() => { $('hint').style.opacity = '0'; }, 7000);
+
+// 调试句柄（控制台可用：__demo.camera / __demo.scene / __demo.controls）
+window.__demo = { THREE, scene, camera, renderer, controls, planets, sunGroup };
 
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 </script>
