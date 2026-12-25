@@ -87,6 +87,11 @@
     <button class="toggle on" id="axisToggle" role="switch" aria-checked="true" aria-label="自转轴开关"></button>
   </div>
 
+  <div class="row">
+    <label>卫星</label>
+    <button class="toggle on" id="moonToggle" role="switch" aria-checked="true" aria-label="卫星开关"></button>
+  </div>
+
   <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(120,160,255,0.15)">
     <div style="font-size:11px;color:#7d8bb8;margin-bottom:7px">聚焦行星</div>
     <div id="focusRow" style="display:flex;flex-wrap:wrap;gap:5px"></div>
@@ -124,15 +129,42 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // 轨道距离严格按真实比例；行星大小另按真实半径比例并与轨道分开缩放。
 const AU = 1.0; // 演示中 1 AU = 1 个世界单位
 
+// moons：主要卫星。radiusKm/periodDays 为真实数据；
+// orbit 是【压缩后】的轨道半径（单位 = 行星半径）——真实月球在 60 个地球半径外，
+// 特写镜头里根本看不见，这里压到 2~4 倍并保留彼此的大小/轨道先后顺序。
+// retro:true 表示逆行公转（如海卫一）。
 const REAL = [
   { name: '水星',   en: 'Mercury', au: 0.387, radiusKm: 2439.7,  period: 0.241,  color: 0x9c8f84, tilt: 0.01, spin: 0.6 },
   { name: '金星',   en: 'Venus',   au: 0.723, radiusKm: 6051.8,  period: 0.615,  color: 0xe8c07a, tilt: 0.05, spin: -0.4 }, // 金星逆向自转
-  { name: '地球',   en: 'Earth',   au: 1.000, radiusKm: 6371.0,  period: 1.000,  color: 0x2f7fd1, tilt: 0.41, spin: 1.0 },
-  { name: '火星',   en: 'Mars',    au: 1.524, radiusKm: 3389.5,  period: 1.881,  color: 0xc1502e, tilt: 0.44, spin: 0.9 },
-  { name: '木星',   en: 'Jupiter', au: 5.203, radiusKm: 69911,   period: 11.862, color: 0xc9a47c, tilt: 0.05, spin: 1.6 },
-  { name: '土星',   en: 'Saturn',  au: 9.537, radiusKm: 58232,   period: 29.457, color: 0xd9c48a, tilt: 0.47, spin: 1.4, ring: true },
-  { name: '天王星', en: 'Uranus',  au: 19.19, radiusKm: 25362,   period: 84.011, color: 0x9fd9e0, tilt: 1.71, spin: 1.0 },
-  { name: '海王星', en: 'Neptune', au: 30.07, radiusKm: 24622,   period: 164.79, color: 0x4a6fd1, tilt: 0.49, spin: 0.9 },
+  { name: '地球',   en: 'Earth',   au: 1.000, radiusKm: 6371.0,  period: 1.000,  color: 0x2f7fd1, tilt: 0.41, spin: 1.0,
+    moons: [
+      { name: '月球', en: 'Moon', radiusKm: 1737, days: 27.3, orbit: 2.6, color: 0xb8b4ad },
+    ] },
+  { name: '火星',   en: 'Mars',    au: 1.524, radiusKm: 3389.5,  period: 1.881,  color: 0xc1502e, tilt: 0.44, spin: 0.9,
+    moons: [
+      { name: '火卫一', en: 'Phobos', radiusKm: 11,   days: 0.32, orbit: 1.7, color: 0x8c8178 },
+      { name: '火卫二', en: 'Deimos', radiusKm: 6,    days: 1.26, orbit: 2.3, color: 0x9a8f84 },
+    ] },
+  { name: '木星',   en: 'Jupiter', au: 5.203, radiusKm: 69911,   period: 11.862, color: 0xc9a47c, tilt: 0.05, spin: 1.6,
+    moons: [
+      { name: '木卫一', en: 'Io',       radiusKm: 1821, days: 1.77,  orbit: 1.9, color: 0xd9c169 },
+      { name: '木卫二', en: 'Europa',   radiusKm: 1561, days: 3.55,  orbit: 2.4, color: 0xe8ded2 },
+      { name: '木卫三', en: 'Ganymede', radiusKm: 2634, days: 7.15,  orbit: 2.9, color: 0x8f867a },
+      { name: '木卫四', en: 'Callisto', radiusKm: 2410, days: 16.7,  orbit: 3.4, color: 0x6e675f },
+    ] },
+  { name: '土星',   en: 'Saturn',  au: 9.537, radiusKm: 58232,   period: 29.457, color: 0xd9c48a, tilt: 0.47, spin: 1.4, ring: true,
+    moons: [
+      { name: '土卫五', en: 'Rhea',  radiusKm: 764,  days: 4.5,  orbit: 2.4, color: 0xc4bdb2 },
+      { name: '土卫六', en: 'Titan', radiusKm: 2575, days: 15.9, orbit: 3.0, color: 0xd8a35f },
+    ] },
+  { name: '天王星', en: 'Uranus',  au: 19.19, radiusKm: 25362,   period: 84.011, color: 0x9fd9e0, tilt: 1.71, spin: 1.0,
+    moons: [
+      { name: '天卫三', en: 'Titania', radiusKm: 789, days: 8.7, orbit: 2.4, color: 0xa9b1b9 },
+    ] },
+  { name: '海王星', en: 'Neptune', au: 30.07, radiusKm: 24622,   period: 164.79, color: 0x4a6fd1, tilt: 0.49, spin: 0.9,
+    moons: [
+      { name: '海卫一', en: 'Triton', radiusKm: 1353, days: 5.88, orbit: 2.6, color: 0xbfa9a0, retro: true },
+    ] },
 ];
 
 // 行星半径缩放：轨道按真实比例（1 AU = 1u）。
@@ -353,7 +385,7 @@ const isEarth = (p) => p.en === 'Earth';
 // （木星 r 也只有 ≈0.15u，任何用 r 做的 0.7 阈值永远为假）。
 const isGasGiant = (p) => p.radiusKm > 20000;
 
-// 真实地球贴图（three.js 官方示例资源，已下载到本地 textures/，免 CDN）
+// 真实地球贴图（three.js 官方示例资源，已下载到本地 textures/ 目录）
 const EARTH_TEX_BASE = './textures/';
 // 用 LoadingManager 跟踪地球真实贴图：全部加载完成后才隐藏加载遮罩，
 // 不再固定 400ms 就隐藏（网络慢时会先看到一个没有贴图的蓝色球）。
@@ -586,6 +618,63 @@ PLANETS.forEach((p, i) => {
   });
 });
 
+// ---------- 卫星 ----------
+// 挂在行星的 tiltGroup 下：随行星一起绕日公转、共享黄赤倾角，
+// 特写飞行（跟随行星位移）自然把卫星一起带上，无需额外处理。
+let moonsVisible = true;
+planets.forEach((p) => {
+  p.moons = [];
+  const defs = p.data.moons || [];
+  if (!defs.length) return;
+  const moonRoot = new THREE.Group();
+  p.tiltGroup.add(moonRoot);
+  defs.forEach((m, mi) => {
+    // tiltGroup 每帧被缩放成行星的世界半径，所以子物体一律用「行星半径」作本地单位。
+    // 半径按真实比例；下限取 2%——火卫一/二按真实比例只有亚像素大小，
+    // 抬到可辨识的最小尺寸（其余卫星不受影响）。
+    const mr = Math.max(m.radiusKm / p.data.radiusKm, 0.02);
+    const d = m.orbit;
+    const g = new THREE.Group();
+    // 轨道面相对赤道面一个确定性小倾角，避免所有卫星严格共面
+    g.rotation.x = 0.04 + mi * 0.035;
+    moonRoot.add(g);
+
+    // 轨道细线圈
+    const segs = 96;
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = (i / segs) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(t) * d, 0, Math.sin(t) * d));
+    }
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: 0x8ea6d8, transparent: true, opacity: 0.16 })
+    );
+    g.add(line);
+
+    // 卫星本体：作为旋转组的子物体且自身不额外转动 = 天然潮汐锁定（始终同面朝行星）
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(mr, 24, 24),
+      new THREE.MeshStandardMaterial({
+        map: makePlanetTexture(m.color, { mottled: true }),
+        roughness: 1.0,
+        metalness: 0,
+        emissive: new THREE.Color(m.color).multiplyScalar(0.12),
+      })
+    );
+    mesh.position.set(d, 0, 0);
+    g.add(mesh);
+
+    // 演示速度：真实换算下月球 0.3 秒/圈会糊成残影，这里做非线性压缩，
+    // 只保留"近的快速、慢的慢"的相对次序（周期 4 天 ≈ 3 秒一圈）。
+    const speed = (Math.PI * 2) / (1.2 + m.days * 0.45) * (m.retro ? -1 : 1);
+    g.rotation.y = Math.random() * Math.PI * 2;
+
+    p.moons.push({ data: m, group: g, mesh, orbitLine: line, speed, r: mr });
+  });
+  p.moonRoot = moonRoot;
+});
+
 // ---------- 行星名称标签（CSS2D 风格，用 DOM 投影） ----------
 const labelLayer = document.createElement('div');
 labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden;';
@@ -604,6 +693,15 @@ const labels = planets.map((p) => {
   labelLayer.appendChild(el);
   return el;
 });
+
+// 卫星标签：小一号字体；只有镜头靠近其母行星时才显示（远处几十个标签会糊屏）
+planets.forEach((p) => p.moons.forEach((mn) => {
+  const el = document.createElement('div');
+  el.textContent = mn.data.name;
+  el.style.cssText = labels[0].style.cssText.replace('12px', '10px') + 'color:#c3cde6;font-weight:500;';
+  labelLayer.appendChild(el);
+  mn.labelEl = el;
+}));
 
 // 太阳标签
 const sunLabel = document.createElement('div');
@@ -714,6 +812,14 @@ axisToggle.addEventListener('click', () => {
   const show = axisToggle.classList.contains('on');
   axisToggle.setAttribute('aria-checked', String(show));
   planets.forEach((p) => (p.axisGroup.visible = show));
+});
+
+moonToggle.addEventListener('click', () => {
+  moonToggle.classList.toggle('on');
+  const show = moonToggle.classList.contains('on');
+  moonToggle.setAttribute('aria-checked', String(show));
+  moonsVisible = show;
+  planets.forEach((p) => { if (p.moonRoot) p.moonRoot.visible = show; });
 });
 
 // 高亮当前聚焦行星的轨道线（否则看不出聚焦的是哪颗）
@@ -895,6 +1001,8 @@ function animate() {
     p.mesh.rotation.y += dt * p.spinSpeed * timeScale;
     // 云层以略快的速度独立飘动
     if (p.cloudMesh) p.cloudMesh.rotation.y += dt * p.spinSpeed * timeScale * 1.12;
+    // 卫星公转：旋转轨道组本身（卫星作为其子物体天然潮汐锁定）
+    p.moons.forEach((mn) => { mn.group.rotation.y += dt * mn.speed * timeScale; });
   });
 
   // 远距离最小可见尺寸：真实比例下行星在远方只是 1 px，几乎消失。
@@ -1003,6 +1111,22 @@ function animate() {
       const s = projectToScreen(worldPos);
       const dist = camera.position.distanceTo(worldPos);
       return { i, x: s.x, y: s.y, visible: s.visible, dist, el: labels[i] };
+    });
+
+    // 1.5) 卫星标签：镜头靠近母行星（<14 倍行星半径）才参与排布，
+    // 与行星标签共用同一套屏幕碰撞规则，碰撞时按距离让位
+    planets.forEach((p) => {
+      if (!p.moons.length || !p.moonRoot.visible) return;
+      const nearPlanet = camera.position.distanceTo(p.axisGroup.position) < (p.currentRadius ?? 0.01) * 14;
+      if (!nearPlanet) {
+        p.moons.forEach((mn) => (mn.labelEl.style.display = 'none'));
+        return;
+      }
+      p.moons.forEach((mn) => {
+        mn.mesh.getWorldPosition(worldPos);
+        const s = projectToScreen(worldPos);
+        projected.push({ i: -1, x: s.x, y: s.y - 8, visible: s.visible, dist: camera.position.distanceTo(worldPos), el: mn.labelEl });
+      });
     });
 
     // 2) 按距离排序，近的优先保留；屏幕位置过近的远的隐藏，避免内行星标签叠成一团
