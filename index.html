@@ -821,8 +821,9 @@ function animate() {
   // 行星公转与自转
   planets.forEach((p) => {
     p.angle += dt * p.speedBase * timeScale * 0.35;
-    // 公转只改变位置：沿轨道算出世界坐标
-    p.tiltGroup.position.set(Math.cos(p.angle) * p.data.a, 0, Math.sin(p.angle) * p.data.a);
+    // 公转只改变位置：沿轨道算出世界坐标。
+    // z 取 -sin：从北极上方看公转为逆时针，与自转同向（顺行，符合真实太阳系）。
+    p.tiltGroup.position.set(Math.cos(p.angle) * p.data.a, 0, -Math.sin(p.angle) * p.data.a);
     // 自转绕行星自身的倾斜轴（tiltGroup 的本地 Y 轴），轴方向不随公转改变
     p.mesh.rotation.y += dt * p.spinSpeed * timeScale;
     // 云层以略快的速度独立飘动
