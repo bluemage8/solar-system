@@ -353,7 +353,7 @@ const isEarth = (p) => p.en === 'Earth';
 // （木星 r 也只有 ≈0.15u，任何用 r 做的 0.7 阈值永远为假）。
 const isGasGiant = (p) => p.radiusKm > 20000;
 
-// 真实地球贴图（three.js 官方示例资源，已下载到本地 textures/）
+// 真实地球贴图（three.js 官方示例资源，已下载到本地 textures/，免 CDN）
 const EARTH_TEX_BASE = './textures/';
 // 用 LoadingManager 跟踪地球真实贴图：全部加载完成后才隐藏加载遮罩，
 // 不再固定 400ms 就隐藏（网络慢时会先看到一个没有贴图的蓝色球）。
@@ -416,15 +416,42 @@ PLANETS.forEach((p, i) => {
   tiltGroup.add(mesh);
   scene.add(tiltGroup);
 
-  // 大气层边缘光：面向太阳的一侧有一圈淡光
+  // 大气层边缘光：菲涅尔着色，只点亮轮廓一圈（rim glow）。
+  // 之前用 MeshBasic 均匀叠加会在整个球面糊一层灰膜，把行星细节遮没。
+  // BackSide 球壳：中心区背面被行星本体遮挡，可见部分集中在边缘环带；
+  // 强度按 |法线·视线| 衰减 → 中心 0、边缘最亮。
   const atmosphereGeo = new THREE.SphereGeometry(1.06, 48, 48);
-  const atmosphereMat = new THREE.MeshBasicMaterial({
-    color: p.color,
+  const atmosphereMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(p.color) },
+      uStrength: { value: 0.5 },
+      uPower: { value: 3.0 },
+    },
     transparent: true,
-    opacity: 0.10,
     blending: THREE.AdditiveBlending,
     side: THREE.BackSide,
     depthWrite: false,
+    vertexShader: /* glsl */`
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vNormal = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform vec3 uColor;
+      uniform float uStrength;
+      uniform float uPower;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        float rim = pow(1.0 - abs(dot(vNormal, vView)), uPower);
+        gl_FragColor = vec4(uColor, rim * uStrength);
+      }
+    `,
   });
   const atmosphere = new THREE.Mesh(atmosphereGeo, atmosphereMat);
   tiltGroup.add(atmosphere);
@@ -433,9 +460,9 @@ PLANETS.forEach((p, i) => {
   let cloudMesh = null;
   if (isEarth(p)) {
     // 大气辉光很淡，避免近距离遮住地表
-    atmosphereMat.color.set(0x6fa8ff);
-    atmosphereMat.opacity = 0.06;
-    atmosphere.scale.setScalar(1.06);
+    atmosphereMat.uniforms.uColor.value.set(0x6fa8ff);
+    atmosphereMat.uniforms.uStrength.value = 0.45;
+    atmosphere.scale.setScalar(1.09);
 
     // 云层用不受光照的 Basic 材质（透明 PNG），叠加式更通透。
     const cloudMat = new THREE.MeshBasicMaterial({
@@ -503,9 +530,11 @@ PLANETS.forEach((p, i) => {
       uv.setXY(k, (r - inner) / (outer - inner), 0.5);
     }
     const ringCv = document.createElement('canvas');
-    ringCv.width = 256; ringCv.height = 8;
+    // 贴图宽度要够大：聚焦土星时环会被放大到接近全屏，
+    // 256px 会糊成一团雾（径向渐变全靠 u 方向采样）。
+    ringCv.width = 2048; ringCv.height = 16;
     const rctx = ringCv.getContext('2d');
-    const grad = rctx.createLinearGradient(0, 0, 256, 0);
+    const grad = rctx.createLinearGradient(0, 0, ringCv.width, 0);
     grad.addColorStop(0.0, 'rgba(160,140,100,0)');
     grad.addColorStop(0.15, 'rgba(220,205,160,0.7)');
     grad.addColorStop(0.35, 'rgba(180,160,120,0.35)');
@@ -513,9 +542,11 @@ PLANETS.forEach((p, i) => {
     grad.addColorStop(0.8, 'rgba(190,170,130,0.4)');
     grad.addColorStop(1.0, 'rgba(160,140,100,0)');
     rctx.fillStyle = grad;
-    rctx.fillRect(0, 0, 256, 8);
+    rctx.fillRect(0, 0, ringCv.width, ringCv.height);
     const ringTex = new THREE.CanvasTexture(ringCv);
     ringTex.colorSpace = THREE.SRGBColorSpace;
+    // 环面掠射视角下普通 mipmap 会糊掉横向细节，各向异性过滤救回来
+    ringTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
     // 环用 Phong 让其同样受太阳光照（被阴影遮挡的部分会暗）
     const ringMat = new THREE.MeshPhongMaterial({
@@ -548,6 +579,7 @@ PLANETS.forEach((p, i) => {
     cloudMesh,
     axisGroup,
     axisLines,
+    orbitLine,
     angle: Math.random() * Math.PI * 2,
     speedBase: (Math.PI * 2) / (p.period * 4.0), // 演示用速度
     spinSpeed: p.spin,
@@ -653,10 +685,12 @@ scaleInput.addEventListener('input', () => {
   // 否则相机停在按旧半径算出的距离上。
   if (focusTarget && focusTarget.planet) {
     const worldR = focusTarget.planet.data.r * planetScale;
-    focusWantedDist = worldR * 4.0;
+    focusWantedDist = worldR * (focusTarget.planet.data.ring ? 6.5 : 4.0);
     controls.minDistance = worldR * 2.0;
-    controls.maxDistance = worldR * 12.0;
+    if (focusTarget.arrived) controls.maxDistance = worldR * 12.0; // 飞行中不收紧
+    focusTarget.arrived = false; // 重新飞向按新半径算出的距离
     camera.near = Math.min(0.1, focusWantedDist * 0.25);
+    camera.far = Math.max(500, focusWantedDist * 150);
     camera.updateProjectionMatrix();
   }
 });
@@ -682,6 +716,18 @@ axisToggle.addEventListener('click', () => {
   planets.forEach((p) => (p.axisGroup.visible = show));
 });
 
+// 高亮当前聚焦行星的轨道线（否则看不出聚焦的是哪颗）
+function highlightOrbit(line) {
+  orbitLines.forEach((l) => {
+    l.material.color.set(0x4a5a8a);
+    l.material.opacity = 0.35;
+  });
+  if (line) {
+    line.material.color.set(0x7fd4ff);
+    line.material.opacity = 0.85;
+  }
+}
+
 // 退出聚焦：双击画面或点面板上的「退出聚焦」按钮。
 // 平滑飞回全景机位（flyHome），而不是瞬移；用户中途拖动会取消飞行。
 let flyHome = false;
@@ -689,6 +735,7 @@ function exitFocus() {
   focusTarget = null;
   clearFocusActive();
   camera.near = 0.1;
+  camera.far = 8000;
   camera.updateProjectionMatrix();
   controls.minDistance = 2;
   controls.maxDistance = 400;
@@ -696,6 +743,7 @@ function exitFocus() {
   flyHome = true;
   flyTarget = HOME.clone();
   flyLook = new THREE.Vector3(0, 0, 0);
+  highlightOrbit(null);
   exitFocusBtn.style.display = 'none';
 }
 renderer.domElement.addEventListener('dblclick', exitFocus);
@@ -704,6 +752,12 @@ controls.addEventListener('start', () => {
   if (!focusTarget) {
     flyTarget = null;
     if (flyHome) { flyHome = false; controls.autoRotate = true; }
+  } else if (focusTarget.planet && !focusTarget.arrived) {
+    // 聚焦飞行途中用户拖动/滚轮 → 立即停止飞行，就地接管，
+    // 避免插值与用户操作互相拉扯
+    focusTarget.arrived = true;
+    const wp = focusTarget.planet.mesh.getWorldPosition(new THREE.Vector3());
+    controls.maxDistance = Math.max(focusWantedDist * 3, camera.position.distanceTo(wp) * 1.5);
   }
 });
 
@@ -750,9 +804,11 @@ makeFocusBtn('☀ 太阳', () => {
   // 否则残留的 minDistance=2 会把相机顶在聚焦距离（≈1.1u）之外，
   // 或上一个行星聚焦残留的 maxDistance（可能小于 0.1u）把相机锁死在太阳内部。
   camera.near = 0.1;
+  camera.far = 8000;
   camera.updateProjectionMatrix();
   controls.minDistance = SUN_RADIUS * 2;
   controls.maxDistance = 400;
+  highlightOrbit(null);
 });
 
 planets.forEach((p) => {
@@ -760,15 +816,22 @@ planets.forEach((p) => {
     focusTarget = { planet: p };
     // 聚焦时把相机放到行星世界半径的 4 倍处，
     // 并冻结该行星的"最小可见放大"，让它以真实半径清晰呈现整体。
+    // 带环行星要退得更远：环外缘约 1.9R，4R 处环会占满画面。
     const worldR = p.data.r * planetScale;
-    focusWantedDist = worldR * 4.0;
+    focusWantedDist = worldR * (p.data.ring ? 6.5 : 4.0);
+    // 飞行途中放宽 maxDistance（否则 OrbitControls 立刻把相机拽回
+    // 12R 处，瞬移而不是平滑飞），到达后在动画循环里收紧
     controls.minDistance = worldR * 2.0;
-    controls.maxDistance = worldR * 12.0;
+    controls.maxDistance = 400;
     controls.autoRotate = false;
     // 关键：相机 near 默认 0.1，而内行星聚焦距离可能小于 0.1，
     // 会被近平面前裁掉。临时缩小 near 并更新投影矩阵。
     camera.near = Math.min(0.1, focusWantedDist * 0.25);
+    // 同时收紧远裁剪面：far 保持 8000 而 near 低至 ~0.001 时，
+    // near/far 比超过 500 万，深度缓冲精度不足会引发 Z-fighting。
+    camera.far = Math.max(500, focusWantedDist * 150);
     camera.updateProjectionMatrix();
+    highlightOrbit(p.orbitLine);
   });
 });
 
@@ -777,6 +840,9 @@ function onResize() {
   const w = innerWidth, h = innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  // 浏览器缩放/换显示器后 devicePixelRatio 会变，需要重新设置，
+  // 否则画布在高 DPI 下模糊（或像素比过大浪费性能）。
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(w, h);
 }
 addEventListener('resize', onResize);
@@ -802,7 +868,8 @@ function projectToScreen(v3) {
 function animate() {
   requestAnimationFrame(animate);
 
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.05);
   elapsed += dt;
 
   // 太阳表面着色器时间
@@ -859,28 +926,53 @@ function animate() {
     const p = focusTarget.planet;
     p.mesh.getWorldPosition(worldPos);
 
-    // 首帧一次性定位（等矩阵都更新后）
+    // 先把相机和目标整体平移，跟上行星这一帧的公转位移。
+    // 若每帧只对"行星当前位置附近的点"插值，目标点本身在切向移动，
+    // 追及会留下 ≈ 行星速度/插值系数 的恒定滞后（地球 ≈1.5R），永远飞不到位。
+    if (focusTarget.lastWp) {
+      const drift = worldPos.clone().sub(focusTarget.lastWp);
+      camera.position.add(drift);
+      controls.target.add(drift);
+    }
+    focusTarget.lastWp = worldPos.clone();
+
+    // 平滑飞向行星（与太阳聚焦一致，不再瞬移）。
+    // 逐帧采样证明：若每帧按相机当前方向重算目标点，goal 会随相机移动，
+    // 形成追及平衡（停在 ≈1.1×期望距离处永远到不了）。
+    // 因此只让「相机-行星距离」几何收敛到期望值（必然到位），
+    // 方向仅缓慢趋近聚焦瞬间冻结的 flyDir，不参与到位判定。
     if (!focusTarget.arrived) {
-      const toSun = worldPos.clone().negate().normalize();       // 行星 → 太阳
       const dist = focusWantedDist;
-      // 稍高于赤道面，避免完全俯视导致轴倾角透视失真（让 23.5° 看起来接近真实）
-      camera.position.copy(worldPos)
-        .add(toSun.multiplyScalar(dist))
-        .add(new THREE.Vector3(0, dist * 0.12, 0));
-      controls.target.copy(worldPos);
-      controls.update();
-      focusTarget.arrived = true;
+      const relNow = camera.position.clone().sub(worldPos);
+      const d = relNow.length();
+      if (!focusTarget.flyDir) {
+        const dir0 = d > 1e-9 ? relNow.clone().multiplyScalar(1 / d) : new THREE.Vector3(0, 0.3, 1);
+        // 落点略高于赤道面，让轴倾角（如地球 23.5°）的透视更接近真实
+        dir0.y += 0.12;
+        focusTarget.flyDir = dir0.normalize();
+      }
+      // 与帧率无关的指数收敛：每秒把剩余距离缩到 2%。
+      const kPos = 1 - Math.pow(0.02, dt);
+      const kTgt = 1 - Math.pow(0.002, dt);
+      const dn = d + (dist - d) * kPos;
+      const dir = (d > 1e-9 ? relNow.clone().multiplyScalar(1 / d) : focusTarget.flyDir.clone())
+        .lerp(focusTarget.flyDir, kPos * 0.5)
+        .normalize();
+      camera.position.copy(worldPos).addScaledVector(dir, dn);
+      controls.target.lerp(worldPos, kTgt);
+      if (Math.abs(dn - dist) < Math.max(dist * 0.01, 1e-5)) {
+        focusTarget.arrived = true;
+        // 到位后再收紧缩放范围，聚焦视图内不能拉太远/怼太近
+        controls.maxDistance = Math.max(focusWantedDist * 3, camera.position.distanceTo(worldPos) * 1.5);
+      }
     } else {
-      // 跟随：把相机和目标一起平移行星的位移量
-      const delta = worldPos.clone().sub(controls.target);
-      controls.target.add(delta);
-      camera.position.add(delta);
+      // 跟随：保持到位时的相对偏移（行星位移已在上面统一平移过）
       // 确保相机朝向始终对准行星（OrbitControls 会据此校正）
       camera.lookAt(controls.target);
     }
   } else if (flyTarget) {
-    camera.position.lerp(flyTarget, 0.12);
-    if (flyLook) controls.target.lerp(flyLook, 0.15);
+    camera.position.lerp(flyTarget, 1 - Math.pow(0.02, dt));
+    if (flyLook) controls.target.lerp(flyLook, 1 - Math.pow(0.002, dt));
     if (camera.position.distanceTo(flyTarget) < 0.05) {
       flyTarget = null;
       if (flyHome) { flyHome = false; controls.autoRotate = true; }
@@ -934,8 +1026,8 @@ function animate() {
     }
   }
 
-  // FPS
-  frames++; fpsTime += dt;
+  // FPS（用未钳制的 rawDt，否则卡帧时 FPS 会虚高）
+  frames++; fpsTime += rawDt;
   if (fpsTime >= 0.5) {
     fpsEl.textContent = Math.round(frames / fpsTime) + ' FPS';
     frames = 0; fpsTime = 0;
@@ -951,7 +1043,13 @@ setTimeout(() => document.getElementById('loading').classList.add('hide'), 6000)
 setTimeout(() => { $('hint').style.opacity = '0'; }, 7000);
 
 // 调试句柄（控制台可用：__demo.camera / __demo.scene / __demo.controls）
-window.__demo = { THREE, scene, camera, renderer, controls, planets, sunGroup };
+window.__demo = {
+  THREE, scene, camera, renderer, controls, planets, sunGroup,
+  // focusTarget 等是 let 变量，用 getter 才能读到最新值
+  get focus() {
+    return { target: focusTarget, wantedDist: focusWantedDist, flyingHome: !!flyTarget };
+  },
+};
 
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 </script>
