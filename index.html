@@ -154,7 +154,7 @@ const REAL = [
   { name: '金星',   en: 'Venus',   au: 0.723, radiusKm: 6051.8,  period: 0.615,  color: 0xe8c07a, tilt: 0.05, spin: -0.4 }, // 金星逆向自转
   { name: '地球',   en: 'Earth',   au: 1.000, radiusKm: 6371.0,  period: 1.000,  color: 0x2f7fd1, tilt: 0.41, spin: 1.0,
     moons: [
-      { name: '月球', en: 'Moon', radiusKm: 1737, days: 27.3, orbit: 2.6, color: 0xb8b4ad },
+      { name: '月球', en: 'Moon', radiusKm: 1737, days: 27.3, orbit: 2.6, color: 0xb8b4ad, ecliptic: true },
     ] },
   { name: '火星',   en: 'Mars',    au: 1.524, radiusKm: 3389.5,  period: 1.881,  color: 0xc1502e, tilt: 0.44, spin: 0.9,
     moons: [
@@ -651,8 +651,11 @@ planets.forEach((p) => {
     const mr = Math.max(m.radiusKm / p.data.radiusKm, 0.02);
     const d = m.orbit;
     const g = new THREE.Group();
-    // 轨道面相对赤道面一个确定性小倾角，避免所有卫星严格共面
-    g.rotation.x = 0.04 + mi * 0.035;
+    // 轨道面相对赤道面一个确定性小倾角，避免所有卫星严格共面。
+    // 例外：ecliptic 标记的卫星（月球）真实轨道贴近黄道面（倾角仅 5°）而非母行星
+    // 赤道面——在 tiltGroup 里反向抵消行星倾角，回到黄道参考系，
+    // 否则月球轨道会跟着地轴歪 23.5°，绕起来南北大幅摆荡、看起来像轨道在晃。
+    g.rotation.x = m.ecliptic ? -p.data.tilt + 0.06 : 0.04 + mi * 0.035;
     moonRoot.add(g);
 
     // 轨道细线圈
@@ -681,9 +684,10 @@ planets.forEach((p) => {
     mesh.position.set(d, 0, 0);
     g.add(mesh);
 
-    // 演示速度：真实换算下月球 0.3 秒/圈会糊成残影，这里做非线性压缩，
-    // 只保留"近的快速、慢的慢"的相对次序（周期 4 天 ≈ 3 秒一圈）。
-    const speed = (Math.PI * 2) / (1.2 + m.days * 0.45) * (m.retro ? -1 : 1);
+    // 演示速度：真实换算下月球 0.3 秒/圈、火卫一 0.05 秒/圈都会糊成残影。
+    // 压成「3 秒起步 + 0.35 秒/天」：月球 ≈12.6s 一圈，最快的火卫一 ≈3.1s
+    // （仍明显快于火卫二 3.4s、木卫一 3.6s），保留相对次序且肉眼可辨。
+    const speed = (Math.PI * 2) / (3 + m.days * 0.35) * (m.retro ? -1 : 1);
     g.rotation.y = Math.random() * Math.PI * 2;
 
     p.moons.push({ data: m, group: g, mesh, orbitLine: line, speed, r: mr });
