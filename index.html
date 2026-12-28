@@ -65,51 +65,51 @@
 <div id="loading"><div class="ring"></div><span>LOADING</span></div>
 
 <div class="panel">
-  <h1>太阳系</h1>
+  <h1 data-i18n="panelTitle">太阳系</h1>
   <p class="sub">Three.js r170 · WebGL2</p>
 
   <div class="row">
-    <label>公转速度</label>
+    <label data-i18n="speed">公转速度</label>
     <input type="range" id="speed" min="0" max="3" step="0.05" value="1" />
     <span class="val" id="speedVal">1.0</span>
   </div>
 
   <div class="row">
-    <label>行星大小</label>
+    <label data-i18n="size">行星大小</label>
     <input type="range" id="scale" min="0.3" max="2.2" step="0.05" value="1" />
     <span class="val" id="scaleVal">1.0</span>
   </div>
 
   <div class="row">
-    <label>轨道线</label>
+    <label data-i18n="orbits">轨道线</label>
     <button class="toggle on" id="orbitToggle" role="switch" aria-checked="true" aria-label="轨道开关"></button>
   </div>
 
   <div class="row">
-    <label>星球名称</label>
+    <label data-i18n="names">星球名称</label>
     <button class="toggle on" id="labelToggle" role="switch" aria-checked="true" aria-label="名称开关"></button>
   </div>
 
   <div class="row">
-    <label>自转轴</label>
+    <label data-i18n="axes">自转轴</label>
     <button class="toggle on" id="axisToggle" role="switch" aria-checked="true" aria-label="自转轴开关"></button>
   </div>
 
   <div class="row">
-    <label>卫星</label>
+    <label data-i18n="moons">卫星</label>
     <button class="toggle on" id="moonToggle" role="switch" aria-checked="true" aria-label="卫星开关"></button>
   </div>
 
   <div class="row">
-    <label>名称语言</label>
-    <div id="langSwitch" style="display:flex;gap:5px" role="group" aria-label="标签语言切换">
+    <label data-i18n="lang">界面语言</label>
+    <div id="langSwitch" style="display:flex;gap:5px" role="group" aria-label="界面语言切换">
       <button class="lang-btn on" data-lang="zh" aria-pressed="true">中文</button>
       <button class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
     </div>
   </div>
 
   <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(120,160,255,0.15)">
-    <div style="font-size:11px;color:#7d8bb8;margin-bottom:7px">聚焦行星</div>
+    <div style="font-size:11px;color:#7d8bb8;margin-bottom:7px" data-i18n="focusTitle">聚焦行星</div>
     <div id="focusRow" style="display:flex;flex-wrap:wrap;gap:5px"></div>
     <button id="exitFocusBtn" style="
       display:none; width:100%; margin-top:9px; padding:7px 10px;
@@ -117,12 +117,12 @@
       border-radius:8px; color:#ffb39e; font-size:12px; cursor:pointer;
       font-family:inherit; transition:background .2s, border-color .2s;
     " onmouseover="this.style.background='rgba(255,120,90,0.26)'"
-       onmouseout="this.style.background='rgba(255,120,90,0.14)'">✕ 退出聚焦</button>
+       onmouseout="this.style.background='rgba(255,120,90,0.14)'" data-i18n="exitFocus">✕ 退出聚焦</button>
   </div>
 </div>
 
 <div class="fps" id="fps">-- FPS</div>
-<div class="hint" id="hint">拖拽旋转视角 · 滚轮缩放 · 点击左侧按钮聚焦行星 · 双击画面退出聚焦</div>
+<div class="hint" id="hint" data-i18n="hint">拖拽旋转视角 · 滚轮缩放 · 点击左侧按钮聚焦行星 · 双击画面退出聚焦</div>
 
 <script type="importmap">
 {
@@ -726,7 +726,8 @@ sunLabel.style.cssText = labels[0].style.cssText.replace('12px', '14px') + 'colo
 labelLayer.appendChild(sunLabel);
 
 // ---------- 标签中英文切换 ----------
-// 只切换画面上的星球名称标签（行星 / 太阳 / 卫星），面板 UI 保持中文。
+// 只负责画面上的星球名称标签（行星/太阳/卫星）；整个界面的切换在聚焦按钮
+// 创建之后由 applyLang() 统一调用（聚焦按钮文字也依赖行星数据）。
 let nameLang = 'zh';
 function applyNameLang() {
   planets.forEach((p, i) => {
@@ -735,17 +736,6 @@ function applyNameLang() {
   });
   sunLabel.textContent = nameLang === 'zh' ? '太阳' : 'Sun';
 }
-const langBtns = [...document.querySelectorAll('#langSwitch .lang-btn')];
-langBtns.forEach((b) => {
-  b.addEventListener('click', () => {
-    nameLang = b.dataset.lang;
-    langBtns.forEach((x) => {
-      x.classList.toggle('on', x === b);
-      x.setAttribute('aria-pressed', String(x === b));
-    });
-    applyNameLang();
-  });
-});
 
 // ---------- 背景星空 ----------
 {
@@ -937,7 +927,7 @@ function clearFocusActive() {
   focusButtons.forEach((x) => x.classList.remove('active'));
 }
 
-makeFocusBtn('☀ 太阳', () => {
+const sunFocusBtn = makeFocusBtn('☀ 太阳', () => {
   focusTarget = { sun: true };
   focusWantedDist = SUN_RADIUS * 6;
   controls.target.set(0, 0, 0);
@@ -956,7 +946,7 @@ makeFocusBtn('☀ 太阳', () => {
 });
 
 planets.forEach((p) => {
-  makeFocusBtn(p.data.name, () => {
+  p.focusBtn = makeFocusBtn(p.data.name, () => {
     focusTarget = { planet: p };
     // 聚焦时把相机放到行星世界半径的 4 倍处，
     // 并冻结该行星的"最小可见放大"，让它以真实半径清晰呈现整体。
@@ -976,6 +966,55 @@ planets.forEach((p) => {
     camera.far = Math.max(500, focusWantedDist * 150);
     camera.updateProjectionMatrix();
     highlightOrbit(p.orbitLine);
+  });
+});
+
+// ---------- 界面中英文切换 ----------
+// 覆盖整个 UI：面板文案、聚焦按钮、退出按钮、底部提示、页面标题、aria 标签，
+// 以及画面上的星球名称标签（applyNameLang）。
+const I18N = {
+  zh: {
+    title: '太阳系 · Three.js 演示',
+    panelTitle: '太阳系',
+    speed: '公转速度', size: '行星大小',
+    orbits: '轨道线', names: '星球名称', axes: '自转轴', moons: '卫星', lang: '界面语言',
+    focusTitle: '聚焦行星', exitFocus: '✕ 退出聚焦',
+    hint: '拖拽旋转视角 · 滚轮缩放 · 点击左侧按钮聚焦行星 · 双击画面退出聚焦',
+    sun: '太阳',
+    aria: { orbitToggle: '轨道开关', labelToggle: '名称开关', axisToggle: '自转轴开关', moonToggle: '卫星开关', langSwitch: '界面语言切换' },
+  },
+  en: {
+    title: 'Solar System · Three.js Demo',
+    panelTitle: 'Solar System',
+    speed: 'Orbital speed', size: 'Planet size',
+    orbits: 'Orbit lines', names: 'Name labels', axes: 'Rotation axes', moons: 'Moons', lang: 'Language',
+    focusTitle: 'Focus on', exitFocus: '✕ Exit focus',
+    hint: 'Drag to rotate · Scroll to zoom · Click a button to focus · Double-click to exit',
+    sun: 'Sun',
+    aria: { orbitToggle: 'Orbits', labelToggle: 'Labels', axisToggle: 'Rotation axes', moonToggle: 'Moons', langSwitch: 'Interface language' },
+  },
+};
+function applyLang() {
+  const t = I18N[nameLang];
+  document.title = t.title;
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t[el.dataset.i18n]; });
+  for (const [id, text] of Object.entries(t.aria)) {
+    const el = document.getElementById(id);
+    if (el) el.setAttribute('aria-label', text);
+  }
+  sunFocusBtn.textContent = '☀ ' + t.sun;
+  planets.forEach((p) => { p.focusBtn.textContent = nameLang === 'zh' ? p.data.name : p.data.en; });
+  applyNameLang();
+}
+const langBtns = [...document.querySelectorAll('#langSwitch .lang-btn')];
+langBtns.forEach((b) => {
+  b.addEventListener('click', () => {
+    nameLang = b.dataset.lang;
+    langBtns.forEach((x) => {
+      x.classList.toggle('on', x === b);
+      x.setAttribute('aria-pressed', String(x === b));
+    });
+    applyLang();
   });
 });
 
