@@ -150,41 +150,43 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // 轨道距离严格按真实比例；行星大小另按真实半径比例并与轨道分开缩放。
 const AU = 1.0; // 演示中 1 AU = 1 个世界单位
 
-// moons：主要卫星。radiusKm/periodDays 为真实数据；
-// orbit 是【压缩后】的轨道半径（单位 = 行星半径）——真实月球在 60 个地球半径外，
-// 特写镜头里根本看不见，这里压到 2~4 倍并保留彼此的大小/轨道先后顺序。
+// moons：主要卫星。radiusKm/days 为真实数据；
+// orbit 是压缩后的视觉轨道半径（单位 = 母行星半径）——行星尺寸在本演示被放大约 330 倍，
+// 真实的 60.3 个地球半径月球轨道会伸到 0.84 个天文单位、直接穿过画出来的太阳。
+// orbitKm 是【真实】轨道半径（km）：日食影子着色器用它按真实几何（真实的
+// 太阳/月球角直径）计算本影与半影，影子大小、交点季规律与真实世界一致。
 // retro:true 表示逆行公转（如海卫一）。
 const REAL = [
   { name: '水星',   en: 'Mercury', au: 0.387, radiusKm: 2439.7,  period: 0.241,  color: 0x9c8f84, tilt: 0.01, spin: 0.6 },
   { name: '金星',   en: 'Venus',   au: 0.723, radiusKm: 6051.8,  period: 0.615,  color: 0xe8c07a, tilt: 0.05, spin: -0.4 }, // 金星逆向自转
   { name: '地球',   en: 'Earth',   au: 1.000, radiusKm: 6371.0,  period: 1.000,  color: 0x2f7fd1, tilt: 0.41, spin: 1.0,
     moons: [
-      { name: '月球', en: 'Moon', radiusKm: 1737, days: 27.3, orbit: 2.6, color: 0xb8b4ad, ecliptic: true },
+      { name: '月球', en: 'Moon', radiusKm: 1737, days: 27.3, orbit: 2.6, orbitKm: 384400, color: 0xb8b4ad, ecliptic: true },
     ] },
   { name: '火星',   en: 'Mars',    au: 1.524, radiusKm: 3389.5,  period: 1.881,  color: 0xc1502e, tilt: 0.44, spin: 0.9,
     moons: [
-      { name: '火卫一', en: 'Phobos', radiusKm: 11,   days: 0.32, orbit: 1.7, color: 0x8c8178 },
-      { name: '火卫二', en: 'Deimos', radiusKm: 6,    days: 1.26, orbit: 2.3, color: 0x9a8f84 },
+      { name: '火卫一', en: 'Phobos', radiusKm: 11,   days: 0.32, orbit: 1.7, orbitKm: 9376,   color: 0x8c8178 },
+      { name: '火卫二', en: 'Deimos', radiusKm: 6,    days: 1.26, orbit: 2.3, orbitKm: 23463,  color: 0x9a8f84 },
     ] },
   { name: '木星',   en: 'Jupiter', au: 5.203, radiusKm: 69911,   period: 11.862, color: 0xc9a47c, tilt: 0.05, spin: 1.6,
     moons: [
-      { name: '木卫一', en: 'Io',       radiusKm: 1821, days: 1.77,  orbit: 1.9, color: 0xd9c169 },
-      { name: '木卫二', en: 'Europa',   radiusKm: 1561, days: 3.55,  orbit: 2.4, color: 0xe8ded2 },
-      { name: '木卫三', en: 'Ganymede', radiusKm: 2634, days: 7.15,  orbit: 2.9, color: 0x8f867a },
-      { name: '木卫四', en: 'Callisto', radiusKm: 2410, days: 16.7,  orbit: 3.4, color: 0x6e675f },
+      { name: '木卫一', en: 'Io',       radiusKm: 1821, days: 1.77,  orbit: 1.9, orbitKm: 421700,  color: 0xd9c169 },
+      { name: '木卫二', en: 'Europa',   radiusKm: 1561, days: 3.55,  orbit: 2.4, orbitKm: 671034,  color: 0xe8ded2 },
+      { name: '木卫三', en: 'Ganymede', radiusKm: 2634, days: 7.15,  orbit: 2.9, orbitKm: 1070412, color: 0x8f867a },
+      { name: '木卫四', en: 'Callisto', radiusKm: 2410, days: 16.7,  orbit: 3.4, orbitKm: 1882709, color: 0x6e675f },
     ] },
   { name: '土星',   en: 'Saturn',  au: 9.537, radiusKm: 58232,   period: 29.457, color: 0xd9c48a, tilt: 0.47, spin: 1.4, ring: true,
     moons: [
-      { name: '土卫五', en: 'Rhea',  radiusKm: 764,  days: 4.5,  orbit: 2.4, color: 0xc4bdb2 },
-      { name: '土卫六', en: 'Titan', radiusKm: 2575, days: 15.9, orbit: 3.0, color: 0xd8a35f },
+      { name: '土卫五', en: 'Rhea',  radiusKm: 764,  days: 4.5,  orbit: 2.4, orbitKm: 527108,  color: 0xc4bdb2 },
+      { name: '土卫六', en: 'Titan', radiusKm: 2575, days: 15.9, orbit: 3.0, orbitKm: 1221870, color: 0xd8a35f },
     ] },
   { name: '天王星', en: 'Uranus',  au: 19.19, radiusKm: 25362,   period: 84.011, color: 0x9fd9e0, tilt: 1.71, spin: 1.0,
     moons: [
-      { name: '天卫三', en: 'Titania', radiusKm: 789, days: 8.7, orbit: 2.4, color: 0xa9b1b9 },
+      { name: '天卫三', en: 'Titania', radiusKm: 789, days: 8.7, orbit: 2.4, orbitKm: 435910, color: 0xa9b1b9 },
     ] },
   { name: '海王星', en: 'Neptune', au: 30.07, radiusKm: 24622,   period: 164.79, color: 0x4a6fd1, tilt: 0.49, spin: 0.9,
     moons: [
-      { name: '海卫一', en: 'Triton', radiusKm: 1353, days: 5.88, orbit: 2.6, color: 0xbfa9a0, retro: true },
+      { name: '海卫一', en: 'Triton', radiusKm: 1353, days: 5.88, orbit: 2.6, orbitKm: 354759, color: 0xbfa9a0, retro: true },
     ] },
 ];
 
@@ -658,11 +660,12 @@ planets.forEach((p) => {
     const mr = Math.max(m.radiusKm / p.data.radiusKm, 0.02);
     const d = m.orbit;
     const g = new THREE.Group();
-    // 轨道面相对赤道面一个确定性小倾角，避免所有卫星严格共面。
-    // 例外：ecliptic 标记的卫星（月球）真实轨道贴近黄道面（倾角仅 5°）而非母行星
-    // 赤道面——在 tiltGroup 里反向抵消行星倾角，回到黄道参考系，
+    // 轨道面倾角：月球取真实值 5.15°（相对黄道面）；其余卫星用确定性小倾角。
+    // 例外：ecliptic 标记的卫星（月球）真实轨道贴近黄道面而非母行星赤道面
+    // ——在 tiltGroup 里反向抵消行星倾角，回到黄道参考系，
     // 否则月球轨道会跟着地轴歪 23.5°，绕起来南北大幅摆荡、看起来像轨道在晃。
-    g.rotation.x = m.ecliptic ? -p.data.tilt + 0.06 : 0.04 + mi * 0.035;
+    // 真实倾角的真实后果：只有太阳方向落进月球轨道面附近（交点季）才可能发生日食。
+    g.rotation.x = m.ecliptic ? -p.data.tilt + 0.09 : 0.04 + mi * 0.035;
     moonRoot.add(g);
 
     // 轨道细线圈
@@ -696,22 +699,36 @@ planets.forEach((p) => {
     const speed = (Math.PI * 2) / m.days * (m.retro ? -1 : 1);
     g.rotation.y = Math.random() * Math.PI * 2;
 
-    p.moons.push({ data: m, group: g, mesh, orbitLine: line, speed, r: mr });
+    p.moons.push({
+      data: m, group: g, mesh, orbitLine: line, speed, r: mr,
+      // 真实几何比值（供影子着色器）：真实轨道半径/真实行星半径、真实月半径/真实行星半径
+      qReal: (m.orbitKm || 0) / p.data.radiusKm,
+      mrpReal: m.radiusKm / p.data.radiusKm,
+    });
   });
   p.moonRoot = moonRoot;
 
   // ---------- 卫星投影（日食/木卫投影） ----------
-  // 不用 shadow map：太阳是场景中心的点光源，全场景范围下卫星只有
-  // 亚像素大小，深度图根本分辨不出它的影子。改为「解析遮挡」：
-  // 在行星材质的片元着色器里，从表面点向太阳（位于原点）发射线，
-  // 与该行星的每颗卫星球体做 ray-sphere 测试——射线擦过月面即遮挡，
-  // 几何精确、与分辨率无关。月球/伽利略卫星在母行星上的投影都靠它。
+  // 不用 shadow map：卫星在全场景深度图下只有亚像素，分辨不出影子。
+  // 也不用「点光源圆柱遮挡」：那会让影子和卫星一样大（月球影子会有 0.27 个
+  // 地球宽，完全失真）。改为在行星材质的片元着色器里按【真实几何】计算：
+  // 表面点（以行星半径为单位）看太阳与看月球的角半径 θs/θm，
+  // 两圆盘的交叠面积 = 被遮挡的阳光比例——
+  // 月球完全盖住太阳 → 本影全黑；部分盖住 → 半影渐暗。
+  // 月球按当前真实方向、以真实地距（orbitKm/行星半径）摆放，
+  // 太阳按真实日距，因此影子的实际大小（本影 ~200 km、半影数千 km）
+  // 和「只有交点季才发生日食」的规律都与真实世界一致。
   if (defs.length) {
     const nShadow = Math.min(defs.length, MAX_MOON_SHADOWS);
     p.shadowU = {
-      uMoonPos: { value: Array.from({ length: MAX_MOON_SHADOWS }, () => new THREE.Vector3()) },
-      uMoonRad: { value: new Float32Array(MAX_MOON_SHADOWS) },
+      uMoonDir: { value: Array.from({ length: MAX_MOON_SHADOWS }, () => new THREE.Vector3(0, 0, 1)) },
+      uMoonQ: { value: new Float32Array(MAX_MOON_SHADOWS) },     // 真实轨道半径 / 行星半径
+      uMoonMrp: { value: new Float32Array(MAX_MOON_SHADOWS) },   // 真实卫星半径 / 行星半径
       uMoonCount: { value: nShadow },
+      uCenter: { value: new THREE.Vector3() },                   // 行星中心（世界坐标）
+      uRd: { value: 1 },                                         // 行星画面半径（世界单位）
+      uSunRp: { value: 1 },                                      // 真实太阳半径 / 行星半径
+      uSunDistRp: { value: 23481 },                              // 真实日行距离 / 行星半径
     };
     const mat = p.mesh.material;
     mat.onBeforeCompile = (shader) => {
@@ -723,22 +740,41 @@ planets.forEach((p) => {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
 varying vec3 vWorldPosE;
-uniform vec3 uMoonPos[${MAX_MOON_SHADOWS}];
-uniform float uMoonRad[${MAX_MOON_SHADOWS}];
-uniform int uMoonCount;`)
+uniform vec3 uMoonDir[${MAX_MOON_SHADOWS}];
+uniform float uMoonQ[${MAX_MOON_SHADOWS}];
+uniform float uMoonMrp[${MAX_MOON_SHADOWS}];
+uniform int uMoonCount;
+uniform vec3 uCenter;
+uniform float uRd;
+uniform float uSunRp;
+uniform float uSunDistRp;`)
         .replace('#include <dithering_fragment>', `
-  // —— 卫星遮挡：表面点 → 太阳 的射线与卫星球求交 ——
-  vec3 toSunE = normalize(-vWorldPosE);          // 太阳位于世界原点
+  // —— 真实食影：太阳/月球两圆盘的交叠面积比 = 遮光比 ——
+  vec3 uE = (vWorldPosE - uCenter) / max(uRd, 1e-7);       // 表面点，行星半径为单位
+  vec3 sunCE = normalize(-uCenter) * uSunDistRp;           // 真实太阳（画面日方向、真实日距）
   float shadeE = 1.0;
   for (int mi = 0; mi < ${MAX_MOON_SHADOWS}; mi++) {
-    float activeE = step(float(mi) + 0.5, float(uMoonCount));
-    vec3 dMoon = uMoonPos[mi] - vWorldPosE;
-    float tE = dot(dMoon, toSunE);               // 沿射线方向的投影距离
-    float hE = length(dMoon - toSunE * max(tE, 0.0)); // 到射线的垂直距离
-    float frontE = step(0.0, tE);                // 只挡"表面上空、朝太阳一侧"的卫星
-    // 0.75→1.0 的过渡带 = 影子的轻微软化（真实半影的示意）
-    float maskE = activeE * frontE * (1.0 - smoothstep(uMoonRad[mi] * 0.75, uMoonRad[mi] * 1.0, hE));
-    shadeE *= 1.0 - 0.93 * maskE;
+    if (mi >= uMoonCount) break;
+    vec3 moonCE = uMoonDir[mi] * uMoonQ[mi];               // 真实月球（画面月方向、真实地距）
+    vec3 vS = sunCE - uE;
+    vec3 vM = moonCE - uE;
+    float dS = length(vS), dM = length(vM);
+    float thS = uSunRp / dS;                               // 太阳角半径（小角近似）
+    float thM = uMoonMrp[mi] / dM;                         // 月球角半径
+    float cosE = clamp(dot(vS, vM) / (dS * dM), -1.0, 1.0);
+    float psi = acos(cosE);                                // 两天体角距离
+    if (psi >= thS + thM) continue;                        // 圆盘不相交：无食
+    float coverE;
+    if (psi <= abs(thM - thS)) {
+      coverE = min(1.0, (thM * thM) / (thS * thS));        // 一个圆盘整体含入另一个
+    } else {
+      float r1 = thS, r2 = thM, dd = psi;                  // 圆-圆相交面积公式
+      float aa = r1 * r1 * acos(clamp((dd * dd + r1 * r1 - r2 * r2) / (2.0 * dd * r1), -1.0, 1.0));
+      float bb = r2 * r2 * acos(clamp((dd * dd + r2 * r2 - r1 * r1) / (2.0 * dd * r2), -1.0, 1.0));
+      float cc = 0.5 * sqrt(max(0.0, (-dd + r1 + r2) * (dd + r1 - r2) * (dd - r1 + r2) * (dd + r1 + r2)));
+      coverE = clamp((aa + bb - cc) / (3.14159265 * r1 * r1), 0.0, 1.0);
+    }
+    shadeE *= 1.0 - 0.95 * coverE;
   }
   gl_FragColor.rgb *= shadeE;
   #include <dithering_fragment>`);
@@ -1177,18 +1213,25 @@ function animate() {
     p.axisGroup.scale.setScalar(r);
   });
 
-  // 卫星投影 uniform：世界坐标 + 世界半径（半径 = 本地 mr × 当前 tiltGroup
-  // 缩放，与最小可见尺寸放大/行星大小滑块自动保持一致，几何始终吻合画面）。
+  // 卫星投影 uniform：按真实几何填充——月球沿其当前画面方向、放在真实地距处
+  // （orbitKm/行星半径），太阳同理按真实日距；影子大小因此与真实比例一致。
   planets.forEach((p) => {
     if (!p.shadowU) return;
-    const { uMoonPos, uMoonRad, uMoonCount } = p.shadowU;
+    const { uMoonDir, uMoonQ, uMoonMrp, uMoonCount, uCenter, uRd, uSunRp, uSunDistRp } = p.shadowU;
     uMoonCount.value = eclipseShadow && moonsVisible
       ? Math.min(p.moons.length, MAX_MOON_SHADOWS) : 0;
     if (!uMoonCount.value) return;
+    p.tiltGroup.getWorldPosition(uCenter.value);
+    uRd.value = p.currentRadius ?? p.data.r * planetScale;
+    uSunRp.value = 696340 / p.data.radiusKm;
+    // 1 世界单位 = 1 AU：日心距（世界单位）× AU(km) ÷ 行星真实半径
+    uSunDistRp.value = 149597870.7 * uCenter.value.length() / p.data.radiusKm;
     p.moons.forEach((mn, i) => {
       if (i >= MAX_MOON_SHADOWS) return;
-      mn.mesh.getWorldPosition(uMoonPos.value[i]);
-      uMoonRad.value[i] = mn.r * p.currentRadius;
+      mn.mesh.getWorldPosition(worldPos);
+      uMoonDir.value[i].copy(worldPos).sub(uCenter.value).normalize();
+      uMoonQ.value[i] = mn.qReal;
+      uMoonMrp.value[i] = mn.mrpReal;
     });
   });
 
