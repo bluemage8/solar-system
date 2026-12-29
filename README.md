@@ -47,6 +47,7 @@
 | 双击画面 | 退出聚焦、回到俯视全景 |
 | 左侧「聚焦行星」按钮 | 相机飞向指定目标 |
 | 左侧滑块/开关 | 公转速度、行星大小、轨道线、星球名称、自转轴、卫星 |
+| 公转速度滑块 | 时间流速以**地球日/秒**计（默认 1 秒 = 3 地球日），行星与卫星公转均按真实周期等比换算 |
 | 名称语言 中文/EN | 切换画面星球标签语言 |
 
 ## 技术说明
@@ -112,6 +113,7 @@ All dependencies (Three.js, Earth textures) are included in the repository. No n
 | Double-click | Exit focus, return to the top-down overview |
 | "Focus" buttons (left panel) | Fly the camera to the selected target |
 | Sliders / toggles (left panel) | Orbital speed, planet size, orbit lines, name labels, rotation axes, moons |
+| Orbital speed slider | Time flow in **Earth days per second** (default 1 s = 3 days); all planet and moon revolutions scale at their real periods |
 | Label language 中文/EN | Switch the label language on screen |
 
 ## Technical Notes
