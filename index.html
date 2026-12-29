@@ -101,6 +101,11 @@
   </div>
 
   <div class="row">
+    <label data-i18n="eclipse">日食投影</label>
+    <button class="toggle on" id="eclipseToggle" role="switch" aria-checked="true" aria-label="日食投影开关"></button>
+  </div>
+
+  <div class="row">
     <label data-i18n="lang">界面语言</label>
     <div id="langSwitch" style="display:flex;gap:5px" role="group" aria-label="界面语言切换">
       <button class="lang-btn on" data-lang="zh" aria-pressed="true">中文</button>
@@ -638,6 +643,8 @@ PLANETS.forEach((p, i) => {
 // 挂在行星的 tiltGroup 下：随行星一起绕日公转、共享黄赤倾角，
 // 特写飞行（跟随行星位移）自然把卫星一起带上，无需额外处理。
 let moonsVisible = true;
+let eclipseShadow = true;                  // 卫星投影开关
+const MAX_MOON_SHADOWS = 4;                // 单行星最多参与遮挡的卫星数（木星恰好 4）
 planets.forEach((p) => {
   p.moons = [];
   const defs = p.data.moons || [];
@@ -692,6 +699,53 @@ planets.forEach((p) => {
     p.moons.push({ data: m, group: g, mesh, orbitLine: line, speed, r: mr });
   });
   p.moonRoot = moonRoot;
+
+  // ---------- 卫星投影（日食/木卫投影） ----------
+  // 不用 shadow map：太阳是场景中心的点光源，全场景范围下卫星只有
+  // 亚像素大小，深度图根本分辨不出它的影子。改为「解析遮挡」：
+  // 在行星材质的片元着色器里，从表面点向太阳（位于原点）发射线，
+  // 与该行星的每颗卫星球体做 ray-sphere 测试——射线擦过月面即遮挡，
+  // 几何精确、与分辨率无关。月球/伽利略卫星在母行星上的投影都靠它。
+  if (defs.length) {
+    const nShadow = Math.min(defs.length, MAX_MOON_SHADOWS);
+    p.shadowU = {
+      uMoonPos: { value: Array.from({ length: MAX_MOON_SHADOWS }, () => new THREE.Vector3()) },
+      uMoonRad: { value: new Float32Array(MAX_MOON_SHADOWS) },
+      uMoonCount: { value: nShadow },
+    };
+    const mat = p.mesh.material;
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, p.shadowU);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWorldPosE;')
+        .replace('#include <project_vertex>',
+          'vWorldPosE = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+varying vec3 vWorldPosE;
+uniform vec3 uMoonPos[${MAX_MOON_SHADOWS}];
+uniform float uMoonRad[${MAX_MOON_SHADOWS}];
+uniform int uMoonCount;`)
+        .replace('#include <dithering_fragment>', `
+  // —— 卫星遮挡：表面点 → 太阳 的射线与卫星球求交 ——
+  vec3 toSunE = normalize(-vWorldPosE);          // 太阳位于世界原点
+  float shadeE = 1.0;
+  for (int mi = 0; mi < ${MAX_MOON_SHADOWS}; mi++) {
+    float activeE = step(float(mi) + 0.5, float(uMoonCount));
+    vec3 dMoon = uMoonPos[mi] - vWorldPosE;
+    float tE = dot(dMoon, toSunE);               // 沿射线方向的投影距离
+    float hE = length(dMoon - toSunE * max(tE, 0.0)); // 到射线的垂直距离
+    float frontE = step(0.0, tE);                // 只挡"表面上空、朝太阳一侧"的卫星
+    // 0.75→1.0 的过渡带 = 影子的轻微软化（真实半影的示意）
+    float maskE = activeE * frontE * (1.0 - smoothstep(uMoonRad[mi] * 0.75, uMoonRad[mi] * 1.0, hE));
+    shadeE *= 1.0 - 0.93 * maskE;
+  }
+  gl_FragColor.rgb *= shadeE;
+  #include <dithering_fragment>`);
+    };
+    // 注入过着色器的材质必须有独立 cache key，否则会命中未注入的旧程序
+    mat.customProgramCacheKey = () => 'moonShadow';
+  }
 });
 
 // ---------- 行星名称标签（CSS2D 风格，用 DOM 投影） ----------
@@ -858,6 +912,13 @@ moonToggle.addEventListener('click', () => {
   planets.forEach((p) => { if (p.moonRoot) p.moonRoot.visible = show; });
 });
 
+eclipseToggle.addEventListener('click', () => {
+  eclipseToggle.classList.toggle('on');
+  const show = eclipseToggle.classList.contains('on');
+  eclipseToggle.setAttribute('aria-checked', String(show));
+  eclipseShadow = show;
+});
+
 // 高亮当前聚焦行星的轨道线（否则看不出聚焦的是哪颗）
 function highlightOrbit(line) {
   orbitLines.forEach((l) => {
@@ -986,20 +1047,22 @@ const I18N = {
     panelTitle: '太阳系',
     speed: '公转速度', size: '行星大小',
     orbits: '轨道线', names: '星球名称', axes: '自转轴', moons: '卫星', lang: '界面语言',
+    eclipse: '日食投影',
     focusTitle: '聚焦行星', exitFocus: '✕ 退出聚焦',
     hint: '拖拽旋转视角 · 滚轮缩放 · 点击左侧按钮聚焦行星 · 双击画面退出聚焦',
     sun: '太阳',
-    aria: { orbitToggle: '轨道开关', labelToggle: '名称开关', axisToggle: '自转轴开关', moonToggle: '卫星开关', langSwitch: '界面语言切换' },
+    aria: { orbitToggle: '轨道开关', labelToggle: '名称开关', axisToggle: '自转轴开关', moonToggle: '卫星开关', eclipseToggle: '日食投影开关', langSwitch: '界面语言切换' },
   },
   en: {
     title: 'Solar System · Three.js Demo',
     panelTitle: 'Solar System',
     speed: 'Orbital speed', size: 'Planet size',
     orbits: 'Orbit lines', names: 'Name labels', axes: 'Rotation axes', moons: 'Moons', lang: 'Language',
+    eclipse: 'Eclipse shadows',
     focusTitle: 'Focus on', exitFocus: '✕ Exit focus',
     hint: 'Drag to rotate · Scroll to zoom · Click a button to focus · Double-click to exit',
     sun: 'Sun',
-    aria: { orbitToggle: 'Orbits', labelToggle: 'Labels', axisToggle: 'Rotation axes', moonToggle: 'Moons', langSwitch: 'Interface language' },
+    aria: { orbitToggle: 'Orbits', labelToggle: 'Labels', axisToggle: 'Rotation axes', moonToggle: 'Moons', eclipseToggle: 'Eclipse shadows', langSwitch: 'Interface language' },
   },
 };
 function applyLang() {
@@ -1112,6 +1175,21 @@ function animate() {
     p.tiltGroup.getWorldPosition(worldPos);
     p.axisGroup.position.copy(worldPos);
     p.axisGroup.scale.setScalar(r);
+  });
+
+  // 卫星投影 uniform：世界坐标 + 世界半径（半径 = 本地 mr × 当前 tiltGroup
+  // 缩放，与最小可见尺寸放大/行星大小滑块自动保持一致，几何始终吻合画面）。
+  planets.forEach((p) => {
+    if (!p.shadowU) return;
+    const { uMoonPos, uMoonRad, uMoonCount } = p.shadowU;
+    uMoonCount.value = eclipseShadow && moonsVisible
+      ? Math.min(p.moons.length, MAX_MOON_SHADOWS) : 0;
+    if (!uMoonCount.value) return;
+    p.moons.forEach((mn, i) => {
+      if (i >= MAX_MOON_SHADOWS) return;
+      mn.mesh.getWorldPosition(uMoonPos.value[i]);
+      uMoonRad.value[i] = mn.r * p.currentRadius;
+    });
   });
 
   // 小行星带缓慢旋转（真实 ≈4.4 年/圈，按时间流速换算；用累加避免调速时跳变）
