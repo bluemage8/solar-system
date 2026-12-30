@@ -21,8 +21,12 @@
 
 所有依赖（Three.js、地球贴图）都在仓库内，无需联网。
 
-- **推荐**：用任意静态服务器打开，例如在本目录执行 `python -m http.server`，然后访问 `http://localhost:8000`
-- 直接用 `file://` 打开 `index.html` 可能因浏览器的 ES module 同源限制报错
+- **双击 `index.html` 即可在浏览器中打开运行**——Three.js 与 OrbitControls 源码已内联进
+  单个 HTML，绕开了浏览器对 `file://` 页面加载本地 ES 模块的同源限制，无需任何服务器
+  （请连同 `textures/` 目录放在一起）
+- 也可用任意静态服务器打开，例如在本目录执行 `python -m http.server` 后访问 `http://localhost:8000`
+- 修改后重新生成：`powershell -ExecutionPolicy Bypass -File build-fileurl.ps1`
+  （从开发版 HTML + `vendor/` 源码重建内联版；`vendor/` 保留作为构建输入）
 
 ## 特性
 
@@ -92,8 +96,12 @@ An interactive solar system demo built with [Three.js](https://threejs.org/) r17
 
 All dependencies (Three.js, Earth textures) are included in the repository. No network required.
 
-- **Recommended**: serve this directory with any static server, e.g. run `python -m http.server` here and open `http://localhost:8000`
-- Opening `index.html` directly via `file://` may fail due to browser same-origin restrictions on ES modules
+- **Just double-click `index.html`** — Three.js and OrbitControls are inlined into the single
+  HTML file, working around browsers' same-origin block on loading local ES modules from
+  `file://` pages; no server needed (keep the `textures/` folder next to it)
+- Any static server also works, e.g. run `python -m http.server` here and open `http://localhost:8000`
+- To rebuild after changes: `powershell -ExecutionPolicy Bypass -File build-fileurl.ps1`
+  (regenerates the inlined file from the dev HTML + `vendor/` sources; `vendor/` is kept as build input)
 
 ## Features
 
