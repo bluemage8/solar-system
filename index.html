@@ -389,9 +389,10 @@ const planets = [];
 const orbitLines = [];
 
 // 轨道线着色（略亮于背景）
+const ORBIT_SEG = 1024;
 function makeOrbit(a) {
   const pts = [];
-  const SEG = 256;
+  const SEG = ORBIT_SEG;
   for (let i = 0; i <= SEG; i++) {
     const t = (i / SEG) * Math.PI * 2;
     pts.push(new THREE.Vector3(Math.cos(t) * a, 0, Math.sin(t) * a));
@@ -399,6 +400,10 @@ function makeOrbit(a) {
   const geo = new THREE.BufferGeometry().setFromPoints(pts);
   const mat = new THREE.LineBasicMaterial({ color: 0x4a5a8a, transparent: true, opacity: 0.35 });
   const line = new THREE.Line(geo, mat);
+  // a：轨道半径（世界单位）；dim：基础亮度（聚焦高亮时提高）。
+  // 实际 opacity 每帧按相机到轨道线的距离计算，见 animate。
+  line.userData.a = a;
+  line.userData.dim = 0.35;
   scene.add(line);
   return line;
 }
@@ -669,7 +674,7 @@ planets.forEach((p) => {
     moonRoot.add(g);
 
     // 轨道细线圈
-    const segs = 96;
+    const segs = 256;
     const pts = [];
     for (let i = 0; i <= segs; i++) {
       const t = (i / segs) * Math.PI * 2;
@@ -964,11 +969,11 @@ eclipseToggle.addEventListener('click', () => {
 function highlightOrbit(line) {
   orbitLines.forEach((l) => {
     l.material.color.set(0x4a5a8a);
-    l.material.opacity = 0.35;
+    l.userData.dim = 0.35;
   });
   if (line) {
     line.material.color.set(0x7fd4ff);
-    line.material.opacity = 0.85;
+    line.userData.dim = 0.85;
   }
 }
 
@@ -1181,6 +1186,20 @@ function animate() {
   const pulse = 1 + Math.sin(elapsed * 1.3) * 0.04;
   sunGlow1.scale.set(SUN_RADIUS * 1.7 * pulse, SUN_RADIUS * 1.7 * pulse, 1);
   sunGlow2.scale.set(SUN_RADIUS * 2.0 * pulse, SUN_RADIUS * 2.0 * pulse, 1);
+
+  // 轨道线距离渐隐：相机贴近某条轨道线时（行星大小调小 → 聚焦距离随之贴近轨道），
+  // 折线段弦长相对视距变大，多边形棱角与"扫动"会暴露；按相机到轨道圆的距离
+  // 平滑淡出，远处观看不受影响。
+  {
+    const camXZ = Math.hypot(camera.position.x, camera.position.z);
+    orbitLines.forEach((l) => {
+      const a = l.userData.a;
+      const d = Math.hypot(camXZ - a, camera.position.y);
+      const chord = (Math.PI * 2 * a) / ORBIT_SEG;
+      const t = THREE.MathUtils.clamp((d - chord * 0.5) / (chord * 2.5), 0, 1);
+      l.material.opacity = t * l.userData.dim;
+    });
+  }
 
   // 行星公转与自转
   planets.forEach((p) => {
