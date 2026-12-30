@@ -26,9 +26,10 @@
   .panel h1 { font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 4px; }
   .panel p.sub { font-size: 11px; color: #7d8bb8; margin-bottom: 14px; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
-  .row label { color: #9aa9d9; font-size: 12px; white-space: nowrap; }
-  .val { font-variant-numeric: tabular-nums; color: #7fd4ff; font-size: 12px; min-width: 34px; text-align: right; }
-  input[type=range] { -webkit-appearance: none; appearance: none; width: 122px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ffb347, #7fd4ff); outline: none; cursor: pointer; }
+  /* 标签定宽 → 两行滑杆左边缘对齐；数值定宽 → 右边缘对齐（中英文均成立） */
+  .row label { flex: 0 0 84px; color: #9aa9d9; font-size: 12px; white-space: nowrap; }
+  .val { flex: 0 0 64px; font-variant-numeric: tabular-nums; color: #7fd4ff; font-size: 12px; text-align: right; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 96px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #ffb347, #7fd4ff); outline: none; cursor: pointer; }
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px #7fd4ff, 0 0 3px #ffb347; cursor: pointer; }
   input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: none; border-radius: 50%; background: #fff; box-shadow: 0 0 10px #7fd4ff; cursor: pointer; }
   .toggle { position: relative; width: 38px; height: 20px; border-radius: 10px; background: rgba(255,255,255,0.12); cursor: pointer; transition: background .2s; border: none; }
