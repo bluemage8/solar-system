@@ -54,6 +54,23 @@
   .hint { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10; font-size: 11.5px; color: #6673a0; letter-spacing: 0.4px; pointer-events: none; white-space: nowrap; transition: opacity 1s ease; }
   .fps { position: fixed; right: 20px; top: 20px; z-index: 10; padding: 5px 10px; border-radius: 8px; background: rgba(10, 14, 26, 0.72); border: 1px solid rgba(120, 160, 255, 0.22); color: #7fd4ff; font-size: 11.5px; font-variant-numeric: tabular-nums; backdrop-filter: blur(12px); }
 
+  .date-panel {
+    position: fixed; right: 20px; top: 56px; z-index: 10;
+    padding: 10px 12px; border-radius: 12px; text-align: right; user-select: none;
+    background: rgba(10, 14, 26, 0.72); border: 1px solid rgba(120, 160, 255, 0.22);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    color: #cfd8ff; font-size: 12px;
+  }
+  .date-panel label { display: block; color: #9aa9d9; font-size: 11px; margin-bottom: 5px; }
+  .date-panel input[type=date] {
+    background: rgba(120, 160, 255, 0.10); border: 1px solid rgba(120, 160, 255, 0.30);
+    border-radius: 7px; color: #7fd4ff; font-family: inherit; font-size: 12px;
+    padding: 4px 7px; cursor: pointer; color-scheme: dark;
+  }
+  .date-panel input[type=date]:hover { background: rgba(120, 160, 255, 0.24); color: #fff; }
+  .date-panel .now { margin-top: 7px; color: #7fd4ff; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .date-panel .note { margin-top: 3px; color: #6673a0; font-size: 10.5px; white-space: nowrap; }
+
   #loading { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; background: #000; color: #ffb347; font-size: 13px; letter-spacing: 1px; transition: opacity .8s ease; pointer-events: none; }
   #loading.hide { opacity: 0; }
   .ring { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255, 179, 71, 0.2); border-top-color: #ffb347; animation: spin .9s linear infinite; }
@@ -127,6 +144,13 @@
 </div>
 
 <div class="fps" id="fps">-- FPS</div>
+
+<div class="date-panel">
+  <label data-i18n="dateTitle">设定日期（公转暂停）</label>
+  <input type="date" id="datePick" min="1900-01-01" max="2199-12-31" />
+  <div class="now" id="dateNow">----</div>
+  <div class="note" data-i18n="dateNote">调高公转速度即恢复时间流动</div>
+</div>
 <div class="hint" id="hint" data-i18n="hint">拖拽旋转视角 · 滚轮缩放 · 点击左侧按钮聚焦行星 · 双击画面退出聚焦</div>
 
 <script type="importmap">
@@ -156,37 +180,41 @@ const AU = 1.0; // 演示中 1 AU = 1 个世界单位
 // orbitKm 是【真实】轨道半径（km）：日食影子着色器用它按真实几何（真实的
 // 太阳/月球角直径）计算本影与半影，影子大小、交点季规律与真实世界一致。
 // retro:true 表示逆行公转（如海卫一）。
+// L0：J2000.0 历元（2000-01-01 12:00 UTC）平黄经（度）。行星轨道角 =
+// L0 + 平均角速度 × 模拟天数 → 任意日期给出接近真实的（平）位置。
+// 月球与伽利略卫星用真实历元平黄经，其余卫星的历元相位为近似值。
 const REAL = [
-  { name: '水星',   en: 'Mercury', au: 0.387, radiusKm: 2439.7,  period: 0.241,  color: 0x9c8f84, tilt: 0.01, spin: 0.6 },
-  { name: '金星',   en: 'Venus',   au: 0.723, radiusKm: 6051.8,  period: 0.615,  color: 0xe8c07a, tilt: 0.05, spin: -0.4 }, // 金星逆向自转
-  { name: '地球',   en: 'Earth',   au: 1.000, radiusKm: 6371.0,  period: 1.000,  color: 0x2f7fd1, tilt: 0.41, spin: 1.0,
+  { name: '水星',   en: 'Mercury', au: 0.387, radiusKm: 2439.7,  period: 0.241,  color: 0x9c8f84, tilt: 0.01, spin: 0.6, L0: 252.25 },
+  { name: '金星',   en: 'Venus',   au: 0.723, radiusKm: 6051.8,  period: 0.615,  color: 0xe8c07a, tilt: 0.05, spin: -0.4, L0: 181.98, // 金星逆向自转
+  },
+  { name: '地球',   en: 'Earth',   au: 1.000, radiusKm: 6371.0,  period: 1.000,  color: 0x2f7fd1, tilt: 0.41, spin: 1.0, L0: 100.46,
     moons: [
-      { name: '月球', en: 'Moon', radiusKm: 1737, days: 27.3, orbit: 2.6, orbitKm: 384400, color: 0xb8b4ad, ecliptic: true },
+      { name: '月球', en: 'Moon', radiusKm: 1737, days: 27.3, orbit: 2.6, orbitKm: 384400, color: 0xb8b4ad, ecliptic: true, L0: 218.3 },
     ] },
-  { name: '火星',   en: 'Mars',    au: 1.524, radiusKm: 3389.5,  period: 1.881,  color: 0xc1502e, tilt: 0.44, spin: 0.9,
+  { name: '火星',   en: 'Mars',    au: 1.524, radiusKm: 3389.5,  period: 1.881,  color: 0xc1502e, tilt: 0.44, spin: 0.9, L0: 355.45,
     moons: [
-      { name: '火卫一', en: 'Phobos', radiusKm: 11,   days: 0.32, orbit: 1.7, orbitKm: 9376,   color: 0x8c8178 },
-      { name: '火卫二', en: 'Deimos', radiusKm: 6,    days: 1.26, orbit: 2.3, orbitKm: 23463,  color: 0x9a8f84 },
+      { name: '火卫一', en: 'Phobos', radiusKm: 11,   days: 0.32, orbit: 1.7, orbitKm: 9376,   color: 0x8c8178, L0: 49.0 },
+      { name: '火卫二', en: 'Deimos', radiusKm: 6,    days: 1.26, orbit: 2.3, orbitKm: 23463,  color: 0x9a8f84, L0: 120.0 },
     ] },
-  { name: '木星',   en: 'Jupiter', au: 5.203, radiusKm: 69911,   period: 11.862, color: 0xc9a47c, tilt: 0.05, spin: 1.6,
+  { name: '木星',   en: 'Jupiter', au: 5.203, radiusKm: 69911,   period: 11.862, color: 0xc9a47c, tilt: 0.05, spin: 1.6, L0: 34.40,
     moons: [
-      { name: '木卫一', en: 'Io',       radiusKm: 1821, days: 1.77,  orbit: 1.9, orbitKm: 421700,  color: 0xd9c169 },
-      { name: '木卫二', en: 'Europa',   radiusKm: 1561, days: 3.55,  orbit: 2.4, orbitKm: 671034,  color: 0xe8ded2 },
-      { name: '木卫三', en: 'Ganymede', radiusKm: 2634, days: 7.15,  orbit: 2.9, orbitKm: 1070412, color: 0x8f867a },
-      { name: '木卫四', en: 'Callisto', radiusKm: 2410, days: 16.7,  orbit: 3.4, orbitKm: 1882709, color: 0x6e675f },
+      { name: '木卫一', en: 'Io',       radiusKm: 1821, days: 1.77,  orbit: 1.9, orbitKm: 421700,  color: 0xd9c169, L0: 32.4 },
+      { name: '木卫二', en: 'Europa',   radiusKm: 1561, days: 3.55,  orbit: 2.4, orbitKm: 671034,  color: 0xe8ded2, L0: 203.9 },
+      { name: '木卫三', en: 'Ganymede', radiusKm: 2634, days: 7.15,  orbit: 2.9, orbitKm: 1070412, color: 0x8f867a, L0: 357.5 },
+      { name: '木卫四', en: 'Callisto', radiusKm: 2410, days: 16.7,  orbit: 3.4, orbitKm: 1882709, color: 0x6e675f, L0: 270.0 },
     ] },
-  { name: '土星',   en: 'Saturn',  au: 9.537, radiusKm: 58232,   period: 29.457, color: 0xd9c48a, tilt: 0.47, spin: 1.4, ring: true,
+  { name: '土星',   en: 'Saturn',  au: 9.537, radiusKm: 58232,   period: 29.457, color: 0xd9c48a, tilt: 0.47, spin: 1.4, ring: true, L0: 49.94,
     moons: [
-      { name: '土卫五', en: 'Rhea',  radiusKm: 764,  days: 4.5,  orbit: 2.4, orbitKm: 527108,  color: 0xc4bdb2 },
-      { name: '土卫六', en: 'Titan', radiusKm: 2575, days: 15.9, orbit: 3.0, orbitKm: 1221870, color: 0xd8a35f },
+      { name: '土卫五', en: 'Rhea',  radiusKm: 764,  days: 4.5,  orbit: 2.4, orbitKm: 527108,  color: 0xc4bdb2, L0: 150.0 },
+      { name: '土卫六', en: 'Titan', radiusKm: 2575, days: 15.9, orbit: 3.0, orbitKm: 1221870, color: 0xd8a35f, L0: 187.6 },
     ] },
-  { name: '天王星', en: 'Uranus',  au: 19.19, radiusKm: 25362,   period: 84.011, color: 0x9fd9e0, tilt: 1.71, spin: 1.0,
+  { name: '天王星', en: 'Uranus',  au: 19.19, radiusKm: 25362,   period: 84.011, color: 0x9fd9e0, tilt: 1.71, spin: 1.0, L0: 313.23,
     moons: [
-      { name: '天卫三', en: 'Titania', radiusKm: 789, days: 8.7, orbit: 2.4, orbitKm: 435910, color: 0xa9b1b9 },
+      { name: '天卫三', en: 'Titania', radiusKm: 789, days: 8.7, orbit: 2.4, orbitKm: 435910, color: 0xa9b1b9, L0: 90.0 },
     ] },
-  { name: '海王星', en: 'Neptune', au: 30.07, radiusKm: 24622,   period: 164.79, color: 0x4a6fd1, tilt: 0.49, spin: 0.9,
+  { name: '海王星', en: 'Neptune', au: 30.07, radiusKm: 24622,   period: 164.79, color: 0x4a6fd1, tilt: 0.49, spin: 0.9, L0: 304.88,
     moons: [
-      { name: '海卫一', en: 'Triton', radiusKm: 1353, days: 5.88, orbit: 2.6, orbitKm: 354759, color: 0xbfa9a0, retro: true },
+      { name: '海卫一', en: 'Triton', radiusKm: 1353, days: 5.88, orbit: 2.6, orbitKm: 354759, color: 0xbfa9a0, retro: true, L0: 130.0 },
     ] },
 ];
 
@@ -208,6 +236,22 @@ const PLANETS = REAL.map((p) => ({
 // 太阳半径必须小于水星轨道（0.387u），否则会直接压住内行星轨道。
 // 取 0.19u：视觉上更大更有分量，同时仍被水星轨道完整包住（约 2 倍余量）。
 const SUN_RADIUS = 0.19;
+
+// ---------- 时间系统：模拟时刻以 J2000.0 起算 ----------
+// J2000.0 = 2000-01-01 12:00 UTC。行星/卫星轨道角一律由
+//   历元平黄经 L0 + 平均角速度 × simDays
+// 直接算出（不再累加随机初相），因此把日期设到任何一天，
+// 各行星都显示那天的（平）真实位置。圆轨道 + 平黄经忽略了
+// 中心差（轨道偏心导致的 ±2° 内修正），对演示足够。
+const J2000_MS = Date.UTC(2000, 0, 1, 12); // J2000.0 的 UTC 毫秒
+const DAY_MS = 86400000;
+let simDays = (Date.now() - J2000_MS) / DAY_MS; // 初始 = 今天 → 开场即真实位置
+function dateToSimDays(y, m, d) { return (Date.UTC(y, m - 1, d, 12) - J2000_MS) / DAY_MS; }
+function simDaysToDate(t) {
+  const dt = new Date(J2000_MS + t * DAY_MS);
+  const p2 = (n) => String(n).padStart(2, '0');
+  return dt.getUTCFullYear() + '-' + p2(dt.getUTCMonth() + 1) + '-' + p2(dt.getUTCDate());
+}
 
 // ---------- 场景基础 ----------
 const app = document.getElementById('app');
@@ -640,7 +684,9 @@ PLANETS.forEach((p, i) => {
     axisGroup,
     axisLines,
     orbitLine,
-    angle: Math.random() * Math.PI * 2,
+    angle: 0,
+    // 历元相位：J2000.0 平黄经。每帧角度 = angle0 + speedBase × simDays
+    angle0: THREE.MathUtils.degToRad(p.L0 || 0),
     speedBase: (Math.PI * 2) / (p.period * 365.25), // 角速度 rad/地球日（真实公转周期）
     spinSpeed: p.spin,
   });
@@ -702,10 +748,12 @@ planets.forEach((p) => {
     // 真实角速度 rad/地球日（=2π/轨道周期），由「公转速度」的时间流速统一驱动，
     // 与行星公转同一套换算，保证月球/木星卫星等的相对快慢完全真实。
     const speed = (Math.PI * 2) / m.days * (m.retro ? -1 : 1);
-    g.rotation.y = Math.random() * Math.PI * 2;
+    // 历元相位（J2000 平黄经）：与行星公转同一时间基准，日期定了卫星位置就定了
+    const phase0 = THREE.MathUtils.degToRad(m.L0 || 0);
+    g.rotation.y = phase0;
 
     p.moons.push({
-      data: m, group: g, mesh, orbitLine: line, speed, r: mr,
+      data: m, group: g, mesh, orbitLine: line, speed, r: mr, phase0,
       // 真实几何比值（供影子着色器）：真实轨道半径/真实行星半径、真实月半径/真实行星半径
       qReal: (m.orbitKm || 0) / p.data.radiusKm,
       mrpReal: m.radiusKm / p.data.radiusKm,
@@ -910,6 +958,22 @@ speedInput.addEventListener('input', () => {
   speedVal.textContent = timeScale.toFixed(1) + (nameLang === 'zh' ? ' 天/秒' : ' d/s');
 });
 
+// ---------- 日期设定（右上角） ----------
+// 选定日期 → 模拟时刻直接跳到那天（各行星显示当天真实位置），公转速度归零定格；
+// 之后调高「公转速度」即从该日期继续流动，右上角日期实时跟进。
+const datePick = $('datePick'), dateNow = $('dateNow');
+datePick.value = simDaysToDate(simDays);
+let shownDate = datePick.value;
+dateNow.textContent = shownDate;
+datePick.addEventListener('change', () => {
+  const m = /^(\d{3,4})-(\d{2})-(\d{2})$/.exec(datePick.value);
+  if (!m) return;
+  simDays = dateToSimDays(+m[1], +m[2], +m[3]);
+  speedInput.value = '0';
+  timeScale = 0;
+  speedVal.textContent = '0.0 ' + (nameLang === 'zh' ? ' 天/秒' : ' d/s');
+});
+
 scaleInput.addEventListener('input', () => {
   sizeMag = SIZE_STOPS[+scaleInput.value];
   planetScale = sizeMag / SIZE_EXAG;
@@ -1091,7 +1155,7 @@ const I18N = {
   zh: {
     title: '太阳系 · Three.js 演示',
     panelTitle: '太阳系',
-    speed: '公转速度', size: '行星大小',
+    speed: '公转速度', size: '行星大小', dateTitle: '设定日期（公转暂停）', dateNote: '调高公转速度即恢复时间流动',
     orbits: '轨道线', names: '星球名称', axes: '自转轴', moons: '卫星', lang: '界面语言',
     eclipse: '日食投影',
     focusTitle: '聚焦行星', exitFocus: '✕ 退出聚焦',
@@ -1102,7 +1166,7 @@ const I18N = {
   en: {
     title: 'Solar System · Three.js Demo',
     panelTitle: 'Solar System',
-    speed: 'Orbital speed', size: 'Planet size',
+    speed: 'Orbital speed', size: 'Planet size', dateTitle: 'Set date (orbits pause)', dateNote: 'Raise orbital speed to resume time',
     orbits: 'Orbit lines', names: 'Name labels', axes: 'Rotation axes', moons: 'Moons', lang: 'Language',
     eclipse: 'Eclipse shadows',
     focusTitle: 'Focus on', exitFocus: '✕ Exit focus',
@@ -1201,10 +1265,14 @@ function animate() {
     });
   }
 
+  // 模拟时刻推进（天）：右上角日期、行星/卫星位置全部由它决定
+  simDays += dt * timeScale;
+
   // 行星公转与自转
   planets.forEach((p) => {
-    // 公转：真实角速度（rad/地球日）× 时间流速（地球日/秒）
-    p.angle += dt * p.speedBase * timeScale;
+    // 公转：绝对时间模型——角度 = J2000 平黄经 + 真实平均角速度 × 模拟天数。
+    // 不再累加增量，设定日期后位置立即与日期一致，调速/暂停也不漂移。
+    p.angle = p.angle0 + p.speedBase * simDays;
     // 公转只改变位置：沿轨道算出世界坐标。
     // z 取 -sin：从北极上方看公转为逆时针，与自转同向（顺行，符合真实太阳系）。
     p.tiltGroup.position.set(Math.cos(p.angle) * p.data.a, 0, -Math.sin(p.angle) * p.data.a);
@@ -1213,8 +1281,8 @@ function animate() {
     p.mesh.rotation.y += dt * p.spinSpeed * (timeScale / SPIN_CALIB);
     // 云层以略快的速度独立飘动
     if (p.cloudMesh) p.cloudMesh.rotation.y += dt * p.spinSpeed * (timeScale / SPIN_CALIB) * 1.12;
-    // 卫星公转：旋转轨道组本身（卫星作为其子物体天然潮汐锁定）
-    p.moons.forEach((mn) => { mn.group.rotation.y += dt * mn.speed * timeScale; });
+    // 卫星公转：同样按绝对时间（相位 + 角速度 × 模拟天数）
+    p.moons.forEach((mn) => { mn.group.rotation.y = mn.phase0 + mn.speed * simDays; });
   });
 
   // 远距离最小可见尺寸：真实比例下行星在远方只是 1 px，几乎消失。
@@ -1390,6 +1458,16 @@ function animate() {
   if (fpsTime >= 0.5) {
     fpsEl.textContent = Math.round(frames / fpsTime) + ' FPS';
     frames = 0; fpsTime = 0;
+  }
+
+  // 右上角日期显示：时间流动时实时跟进（只在跨天时写 DOM）
+  {
+    const dstr = simDaysToDate(simDays);
+    if (dstr !== shownDate) {
+      shownDate = dstr;
+      dateNow.textContent = dstr;
+      if (document.activeElement !== datePick) datePick.value = dstr;
+    }
   }
 }
 

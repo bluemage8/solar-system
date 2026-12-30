@@ -27,6 +27,7 @@
 ## 特性
 
 - **真实轨道比例**：行星轨道按真实天文单位（AU）排布，从水星 0.387 AU 到海王星 30.07 AU
+- **真实历元位置**：轨道角由 J2000.0 历元平黄经 + 真实平均角速度推算，任意日期（含页面打开当天）行星/卫星都显示那天的（平）真实位置；右上角日期面板可跳转并定格
 - **真实行星大小比例**：行星半径按真实半径比例渲染（木星最大、水星最小），太阳缩放至被水星轨道包住
 - **主要卫星**：月球、火卫一/二、伽利略卫星（木卫一~四）、土卫五/六、天卫三、海卫一（逆行），大小按真实比例，轨道间距压缩以便特写观察
 - **太阳光照**：唯一主光源来自太阳位置，行星呈向阳面明亮、背阴面渐暗的真实受光
@@ -48,6 +49,7 @@
 | 双击画面 | 退出聚焦、回到俯视全景 |
 | 左侧「聚焦行星」按钮 | 相机飞向指定目标 |
 | 左侧滑块/开关 | 公转速度、行星大小、轨道线、星球名称、自转轴、卫星、日食投影 |
+| 右上角日期面板 | 设定任意日期（1900–2199），行星/卫星立即显示那天的（平）真实位置并暂停公转；调高公转速度即从该日期继续流动，日期实时显示 |
 | 行星大小滑块 | 9 个档位：1×（= **1:1 真实比例**）、100× … 800×，默认 300×（≈真实比例放大 300 倍） |
 | 公转速度滑块 | 时间流速以**地球日/秒**计（默认 1 秒 = 3 地球日），行星与卫星公转均按真实周期等比换算 |
 | 名称语言 中文/EN | 切换画面星球标签语言 |
@@ -96,6 +98,7 @@ All dependencies (Three.js, Earth textures) are included in the repository. No n
 ## Features
 
 - **True orbital scale**: planets are placed at real astronomical units (AU), from Mercury at 0.387 AU to Neptune at 30.07 AU
+- **True epoch positions**: orbital angles derive from J2000.0 mean longitudes plus real mean motions, so on any date (including the day you open the page) planets and moons show their true (mean) positions for that day; the top-right date panel jumps to and freezes any date
 - **True relative planet sizes**: planet radii follow real proportions (Jupiter largest, Mercury smallest); the Sun is scaled down to fit inside Mercury's orbit
 - **Major moons**: Moon, Phobos/Deimos, the Galilean moons (Io–Callisto), Rhea/Titan, Titania and Triton (retrograde) — real relative sizes, with compressed orbital spacing so they stay visible in close-up
 - **Sunlight**: the only key light sits at the Sun, so each planet is bright on its dayside and gradually dark on its nightside
@@ -119,6 +122,7 @@ All dependencies (Three.js, Earth textures) are included in the repository. No n
 | Sliders / toggles (left panel) | Orbital speed, planet size, orbit lines, name labels, rotation axes, moons, eclipse shadows |
 | Planet size slider | 9 steps: 1× (= **1:1 true scale**), 100× … 800×; default 300× |
 | Orbital speed slider | Time flow in **Earth days per second** (default 1 s = 3 days); all planet and moon revolutions scale at their real periods |
+| Date panel (top right) | Set any date (1900–2199); planets and moons immediately show their true (mean) positions for that day and orbits pause; raise the orbital speed to resume time flow from that date, with the current date shown live |
 | Label language 中文/EN | Switch the label language on screen |
 
 ## Technical Notes
