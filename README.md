@@ -48,7 +48,7 @@
 | 双击画面 | 退出聚焦、回到俯视全景 |
 | 左侧「聚焦行星」按钮 | 相机飞向指定目标 |
 | 左侧滑块/开关 | 公转速度、行星大小、轨道线、星球名称、自转轴、卫星、日食投影 |
-| 行星大小滑块 | 对数刻度：最左端 = **1:1 真实比例**（行星缩到真实大小，远景几乎不可见），默认 ≈329×，最右 ≈723× |
+| 行星大小滑块 | 9 个档位：1×（= **1:1 真实比例**）、100× … 800×，默认 300×（≈真实比例放大 300 倍） |
 | 公转速度滑块 | 时间流速以**地球日/秒**计（默认 1 秒 = 3 地球日），行星与卫星公转均按真实周期等比换算 |
 | 名称语言 中文/EN | 切换画面星球标签语言 |
 
@@ -58,7 +58,7 @@
 - 相机由 `OrbitControls` 控制；聚焦时用自定义插值平滑飞行
 - 行星层级：`orbit`（仅位置）→ `tiltGroup`（固定倾角）→ `mesh`（自转），保证自转轴方向不受公转影响
 - 卫星挂在各行星的 `tiltGroup` 下：随行星公转、共享轴倾角，聚焦飞行自动跟随；作为轨道旋转组的子物体天然潮汐锁定
-- 远景中加入「最小可见尺寸」，避免真实比例下内行星小到不可见（大小滑块低于默认 329× 倍率时自动取消该放大，方便观察真实比例）
+- 远景中加入「最小可见尺寸」，避免真实比例下内行星小到不可见（大小滑杆低于 300× 档时自动取消该放大，方便观察真实比例）
 - 日食影子不用 shadow map（卫星在全场景深度图下只有亚像素，无法分辨），而是在行星材质的片元着色器里做解析遮挡：从表面点向太阳看，比较卫星在日面上的投影圆与太阳圆盘的交叠面积比例，得到本影（全遮）与半影（部分遮）——地球上的本影宽度约 0.5°（≈270 km），与真实日食同量级；遮挡几何使用卫星真实轨道半径（`orbitKm`），与画面上压缩的展示轨道解耦
 
 ## 许可
@@ -117,7 +117,7 @@ All dependencies (Three.js, Earth textures) are included in the repository. No n
 | Double-click | Exit focus, return to the top-down overview |
 | "Focus" buttons (left panel) | Fly the camera to the selected target |
 | Sliders / toggles (left panel) | Orbital speed, planet size, orbit lines, name labels, rotation axes, moons, eclipse shadows |
-| Planet size slider | Logarithmic: far left = **1:1 true scale** (planets shrink to their real size, nearly invisible at a distance), default ≈329×, far right ≈723× |
+| Planet size slider | 9 steps: 1× (= **1:1 true scale**), 100× … 800×; default 300× |
 | Orbital speed slider | Time flow in **Earth days per second** (default 1 s = 3 days); all planet and moon revolutions scale at their real periods |
 | Label language 中文/EN | Switch the label language on screen |
 
@@ -127,7 +127,7 @@ All dependencies (Three.js, Earth textures) are included in the repository. No n
 - Camera is driven by `OrbitControls`; focusing uses a custom interpolation for a smooth flight
 - Planet hierarchy: `orbit` (position only) → `tiltGroup` (fixed axial tilt) → `mesh` (rotation), so spin-axis direction is never affected by revolution
 - Moons hang under each planet's `tiltGroup`: they revolve with the planet, share its axial tilt, and are automatically followed by the focus flight; being children of a rotating orbit group makes them tidally locked by construction
-- A "minimum visible size" pass prevents inner planets from shrinking to invisible at real scale in the wide view (automatically disabled when the size slider drops below the default 329×, so true scale can be observed)
+- A "minimum visible size" pass prevents inner planets from shrinking to invisible at real scale in the wide view (automatically disabled below the 300× step, so true scale can be observed)
 - Eclipse shadows avoid shadow maps (a moon is sub-pixel in a scene-wide depth map); instead the planet material's fragment shader looks from each surface point toward the Sun and compares the moon's projected disc against the solar disc — the circle–circle overlap area yields umbra (full cover) and penumbra (partial cover), giving an Earth umbra ≈0.5° (~270 km) wide, the same order as real eclipses. The occlusion geometry uses each moon's true orbital radius (`orbitKm`), decoupled from the compressed on-screen display orbits
 
 ## License

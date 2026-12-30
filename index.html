@@ -76,8 +76,8 @@
 
   <div class="row">
     <label data-i18n="size">行星大小</label>
-    <input type="range" id="scale" min="0" max="100" step="1" value="88" />
-    <span class="val" id="scaleVal">329×</span>
+    <input type="range" id="scale" min="0" max="8" step="1" value="3" />
+    <span class="val" id="scaleVal">300×</span>
   </div>
 
   <div class="row">
@@ -888,14 +888,13 @@ let timeScale = +speedInput.value;
 // 自转仍为演示比例（真实自转在此流速下会糊成频闪），按默认流速校准：
 // 流速为 3 天/秒时自转速度与旧版观感一致。
 const SPIN_CALIB = 3;
-// 大小滑杆为对数刻度，下限 0 = 1:1 真实比例（画的半径 = 真实半径 ÷ 1AU），
-// 上限 2.2 = 约 723 倍；默认 ≈1 = 画面固有放大约 329 倍。
-// 任何位置都不改变行星彼此之间的大小比例。
+// 大小滑杆为 9 个档位：1×, 100×, 200× … 800×（相对真实大小的放大倍数）。
+// 1× = 1:1 真实比例（画的半径 = 真实半径 ÷ 1AU）；画面固有放大约 329 倍，
+// 对应档位 300×（默认）。任何档位都不改变行星彼此之间的大小比例。
 const SIZE_EXAG = (0.014 * 149597870.7) / 6371; // ≈328.7：画面默认放大基数
-const SCALE_MIN = 1 / SIZE_EXAG;                // 滑杆最左：真实比例
-const SCALE_MAX = 2.2;
-const sliderToScale = (t) => SCALE_MIN * Math.pow(SCALE_MAX / SCALE_MIN, t / 100);
-let planetScale = sliderToScale(+scaleInput.value);
+const SIZE_STOPS = [1, 100, 200, 300, 400, 500, 600, 700, 800];
+let sizeMag = SIZE_STOPS[+scaleInput.value];    // 当前放大倍数（×真实）
+let planetScale = sizeMag / SIZE_EXAG;
 
 function applyPlanetScale() {
   planets.forEach((p) => {
@@ -912,8 +911,9 @@ speedInput.addEventListener('input', () => {
 });
 
 scaleInput.addEventListener('input', () => {
-  planetScale = sliderToScale(+scaleInput.value);
-  scaleVal.textContent = Math.round(planetScale * SIZE_EXAG) + '×';
+  sizeMag = SIZE_STOPS[+scaleInput.value];
+  planetScale = sizeMag / SIZE_EXAG;
+  scaleVal.textContent = sizeMag + '×';
   applyPlanetScale();
   // 聚焦中改变行星大小：按新半径重算聚焦距离与缩放范围，
   // 否则相机停在按旧半径算出的距离上。
@@ -1225,9 +1225,9 @@ function animate() {
     // 期望屏幕半径至少约 1.5px：屏幕半径 ≈ baseRadius / dist × 视野系数
     const minWorldRadius = dist * 0.0018;      // 与 fov/aspect 匹配的经验系数
     // 聚焦中的行星不做最小尺寸放大，保持真实半径，相机距离按此设定；
-    // 滑到 329× 基数以下同样取消放大——用户已刻意接近真实比例，远景就该小到看不见。
+    // 档位低于 300× 同样取消放大——用户已刻意接近真实比例，远景就该小到看不见。
     const isFocused = focusTarget && focusTarget.planet === p;
-    const r = (isFocused || planetScale < 0.98) ? baseRadius : Math.max(baseRadius, minWorldRadius);
+    const r = (isFocused || sizeMag < 300) ? baseRadius : Math.max(baseRadius, minWorldRadius);
     p.tiltGroup.scale.setScalar(r);
     p.currentRadius = r;                       // 供标签定位使用
 
